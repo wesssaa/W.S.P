@@ -16,7 +16,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 - **Eigen reminders**: typ waaraan je moet denken, kies de dag en tijd, eenmalig of herhalend (elke dag, om de zoveel dagen of weken). Je ziet ze ook in je rooster.
 - **Docenten**: tik op een docentcode (bijv. Stn) voor de naam en het e-mailadres.
 - **Widget** op je startscherm met je volgende les, het lokaal en of hij uitvalt.
-- **Meldingen** bij een nieuw cijfer, nieuw huiswerk of uitval, per soort in te stellen (geluid, trillen, stil of uit).
+- **Meldingen** bij een nieuw cijfer, nieuw huiswerk of uitval, per soort in te stellen (geluid, trillen, stil of uit). Ben je uitgelogd bij school, dan krijg je daar ook een melding van.
 - **Wit of zwart** met je eigen accentkleur, zelf de tabbalk indelen en kiezen uit meerdere app-icoontjes.
 - **Zuinig met data**: kies zelf hoe vaak de app op wifi en op 4G/5G kijkt, met een schatting van je dataverbruik.
 - **Rondleiding** bij de eerste keer, die je alle onderdelen laat zien.
@@ -38,6 +38,7 @@ C.R.H laat je weten als er een nieuwe versie is.
 
 - De app kijkt elke keer dat je hem op wifi opent of er een nieuwe versie is. Is die er, dan zie je **Nieuwe versie** met wat er nieuw is: tik op **Nu bijwerken**. Android downloadt de nieuwe versie (je ziet de voortgang bovenin). Is hij klaar, tik dan op **Open Downloads** (of op de melding **Update klaar om te installeren**), tik op de nieuwe versie en kies **Installeren**. Je cijfers, reminders en instellingen blijven gewoon staan.
 - Zie je geen pop-up als de download klaar is (vaak op Xiaomi, Redmi en POCO)? Tik in het updatevenster op **Zet "Zwevende meldingen" aan bij Updates**.
+- De eerste keer laat een korte animatie zien hoe bijwerken werkt.
 - Geen tijd? Kies **herinner me over** 1 uur, 1 dag, 3 dagen of 1 week. Tot die tijd staat onderaan je rooster een vakje **Update beschikbaar**, zodat je toch eerder kunt bijwerken.
 - Zelf kijken kan altijd bij **Meer → Zoek naar updates**.
 - Na het bijwerken haalt de app de download (`C.R.H-v….apk`) zelf weer uit Downloads, zodat hij geen opslag inneemt. Alleen die ene download: andere bestanden kan de app niet zien of aanraken. (Op Android 9 en ouder downloadt je browser hem; die kun je zelf verwijderen, hij is maar ongeveer een halve MB.)
