@@ -8,7 +8,10 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 
 - **Cijfers unboxen**: een nieuw cijfer is eerst wazig. Tik erop en het wordt geopend met een animatie en een geluidje (vrolijk bij een voldoende, *bo-womp* bij een onvoldoende).
 - **Alle cijfers per vak**, met je gemiddelde en rapportcijfer, per periode.
-- **Wat moet ik halen?** Rekent uit welk cijfer je nodig hebt voor een 5,5 of hoger.
+- **SO-blokken** zoals in het portaal: één cijfer dat meetelt, tik erop en de losse SO's schuiven ernaast.
+- **Wat moet ik halen?** Rekent uit welk cijfer je nodig hebt voor een 5,5 of hoger, en welk rapportcijfer je nodig hebt voor je eindcijfer.
+- **Ga ik over?** Rekent met de overgangsnormen van school uit of je overgaat, in bespreking komt, of welk vak omhoog moet (klas 1 t/m 3).
+- **Eerdere jaren**: bekijk je cijfers van vorige leerjaren (worden pas opgehaald als je erop tikt).
 - **Rooster uit Zermelo**, per dag of per week, met uitval en lokaalwijzigingen (en waar de les eerst was). Bovenaan zie je welke les nu bezig is en hoeveel minuten er nog over zijn. Een uur voor je eerste les ververst de app alles.
 - **Vrije dagen en vakanties** uit de jaaragenda van school, met aftellen naar de volgende vakantie.
 - **Huiswerk** per week, afvinken, herinneringen per vak of per opdracht, en zelf huiswerk toevoegen dat de docent niet online heeft gezet. Een rood getalletje laat zien als er iets nieuws is.
