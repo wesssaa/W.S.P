@@ -14,7 +14,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 - **Ga ik over?** Rekent met de overgangsnormen van school uit of je overgaat, in bespreking komt, of welk vak omhoog moet (klas 1 t/m 3).
 - **Eerdere jaren**: bekijk je cijfers van vorige leerjaren (worden pas opgehaald als je erop tikt).
 - **Toetsen van het jaar (PTO)** en **Mijn profiel**: een knop opent die pagina van de schoolwebsite in je browser (daar log je zelf in).
-- **Rooster uit Zermelo**, per dag of per week, met uitval en lokaalwijzigingen (en waar de les eerst was). Bovenaan zie je welke les nu bezig is en hoeveel minuten er nog over zijn. Een uur voor je eerste les ververst de app alles.
+- **Rooster uit Zermelo**, per dag of per week, met uitval en lokaalwijzigingen (en waar de les eerst was) en keuze-uren (met een slotje als inschrijven niet kan). Bovenaan zie je welke les nu bezig is en hoeveel minuten er nog over zijn. Een uur voor je eerste les ververst de app alles.
 - **Vrije dagen en vakanties** uit de jaaragenda van school, met aftellen naar de volgende vakantie.
 - **Huiswerk** per week, afvinken, herinneringen per vak of per opdracht, en zelf huiswerk toevoegen dat de docent niet online heeft gezet. Een rood getalletje laat zien als er iets nieuws is.
 - **Rooster van iemand anders** bekijken: zoek op klas (bijv. h2c), docentcode of leerlingnummer, net als in Zermelo (als je school dat toestaat).
@@ -29,7 +29,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 
 ## Installeren
 
-1. Download **`C.R.H-v….apk`** (bijv. `C.R.H-v2.8.4.apk`) bij de nieuwste [release](../../releases/latest) (of open de APK die je van iemand hebt gekregen).
+1. Download **`C.R.H-v….apk`** (bijv. `C.R.H-v2.8.5.apk`) bij de nieuwste [release](../../releases/latest) (of open de APK die je van iemand hebt gekregen).
 2. Open het bestand op je telefoon. Vraagt Android of je browser of WhatsApp apps mag installeren, tik dan op **Instellingen**, zet **Toestaan uit deze bron** aan en ga terug.
 3. Tik op **Installeren** en open C.R.H.
 
