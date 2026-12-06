@@ -72,4 +72,4 @@ Zet bij Obtainium onder **Filter APKs by regular expression** (bij het toevoegen
 
 ## Let op
 
-C.R.H is een persoonlijk project van een leerling. De app is niet gemaakt door of namens je school of Zermelo, en zij zijn er niet verantwoordelijk voor. De gegevens komen uit het leerlingportaal en Zermelo; twijfel je ergens over, kijk dan in het portaal zelf.
+C.R.H is een persoonlijk project van een leerling, gemaakt met behulp van Claude (een AI van Anthropic). De app is niet gemaakt door of namens je school of Zermelo, en zij zijn er niet verantwoordelijk voor. De gegevens komen uit het leerlingportaal en Zermelo; twijfel je ergens over, kijk dan in het portaal zelf.
