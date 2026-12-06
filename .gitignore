@@ -24,21 +24,9 @@
 *.idsig
 *.ipa
 
-# het logo van school (is van school, niet van dit project)
-/app/art/logo-ichthus.*
-
 # Music Edition-test (hoort niet bij C.R.H)
 /preview/metrolist.html
 
 # eigen git van de iPhone-map (die heeft een eigen repository)
 /iphone/.git/
 
-# oude Ichthus+-iconen en hun makers: daar zit het logo van school in (niet van dit project)
-/app/art/fg-*.png
-/app/art/icon-*.png
-/app/art/mark.png
-/app/art/splash-*.png
-/app/art/v-*.png
-/preview/icon.html
-/preview/icons2.html
-/preview/splash.html
