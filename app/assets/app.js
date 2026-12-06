@@ -470,7 +470,8 @@
   function ownHwSheet(cur) {
     const subs = new Map();
     (S.grades ? S.grades.subjects : []).forEach(s => subs.set(s.afk.toLowerCase(), s.name));
-    Object.values(S.rooster).flat().filter(Boolean).forEach(d => d.lessons.forEach(l => { const k = String(l.vak || '').toLowerCase(); if (k && !subs.has(k)) subs.set(k, vakName(k)); }));
+    /* keuze-uren zijn geen vak (je kiest daar pas een vak) */
+    Object.values(S.rooster).flat().filter(Boolean).forEach(d => d.lessons.forEach(l => { const k = String(l.vak || '').toLowerCase(); if (k && !l.keuze && !subs.has(k)) subs.set(k, vakName(k)); }));
     const vakken = [...subs.entries()].sort((a, b) => a[1].localeCompare(b[1]));
     const start = cur ? new Date(cur.date) : dayStart(addDays(now(), 1));
     let toets = cur ? !!cur.toets : false;
@@ -1057,6 +1058,8 @@
   @keyframes panelout { to { opacity: 0; transform: translateY(12px); } }
   /* de lessen in een net geladen rooster rustig laten verschijnen (in plaats van in één keer) */
   .panel [data-body] > * { animation: tipfade .25s ease backwards; }
+  /* de sluit-kopie: de inhoud niet opnieuw laten invagen (een kopie begint zijn animaties opnieuw), alleen het geheel vervaagt */
+  .panel.pghost * { animation: none !important; }
   @media (prefers-reduced-motion: reduce) { .panel, .panel.pghost, .panel [data-body] > * { animation: none; } }
   .app.photo .panel { background: rgb(var(--shade) / .94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
   .panel-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -4068,7 +4071,7 @@
       const day = days.find(d => d.date === S.rDay);
       const dd = new Date(day.date);
       html += `<div class="seg">${days.map(d => { const x = new Date(d.date); return `<button class="${d.date === S.rDay ? 'on' : ''}" data-day="${d.date}">${DAYS_SHORT[x.getDay()]} ${x.getDate()}${d.lessons.some(l => l.uitval) ? ' •' : ''}</button>`; }).join('')}</div>
-        <div class="swipe-area">${day.date === days[0].date ? weekendHtml('voor') : ''}<div class="day-h${sameDay(dd, today) ? ' today' : ''}">${esc(niceDay(dd))}, ${day.lessons.length ? (n => n + ' ' + (n === 1 ? 'les' : 'lessen'))(day.lessons.filter(l => !l.keuze).length) + (shortDay(day) ? ' <button class="vkbtn" data-lestijden>verkort ⓘ</button>' : '') : noRooster && !dayReason(day.date) ? 'nog geen rooster' : 'vrij'}</div>${lessonsHtml(day, false)}${remHtml(day.date, 'Reminders')}${day.date === days[days.length - 1].date ? weekendHtml('na') : ''}</div>`;
+        <div class="swipe-area">${day.date === days[0].date ? weekendHtml('voor') : ''}<div class="day-h${sameDay(dd, today) ? ' today' : ''}">${esc(niceDay(dd))}, ${day.lessons.length ? (n => n ? n + ' ' + (n === 1 ? 'les' : 'lessen') : 'alleen keuze-uren')(day.lessons.filter(l => !l.keuze).length) +(shortDay(day) ? ' <button class="vkbtn" data-lestijden>verkort ⓘ</button>' : '') : noRooster && !dayReason(day.date) ? 'nog geen rooster' : 'vrij'}</div>${lessonsHtml(day, false)}${remHtml(day.date, 'Reminders')}${day.date === days[days.length - 1].date ? weekendHtml('na') : ''}</div>`;
     }
     html += laterUpdateHtml();
     if (!zm && !DEMO) html += `<div class="card-box"><div class="setting-h">Koppel Zermelo voor uitval</div>
