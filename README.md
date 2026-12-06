@@ -34,7 +34,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 
 ## Installeren
 
-1. Download **`C.R.H-v….apk`** (bijv. `C.R.H-v2.8.5.apk`) bij de nieuwste [release](../../releases/latest) (of open de APK die je van iemand hebt gekregen).
+1. Download **`C.R.H-v….apk`** (bijv. `C.R.H-v2.8.6.apk`) bij de nieuwste [release](../../releases/latest) (of open de APK die je van iemand hebt gekregen).
 2. Open het bestand op je telefoon. Vraagt Android of je browser of WhatsApp apps mag installeren, tik dan op **Instellingen**, zet **Toestaan uit deze bron** aan en ga terug.
 3. Tik op **Installeren** en open C.R.H.
 
