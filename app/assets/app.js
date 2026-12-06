@@ -28,15 +28,16 @@
 
   /* ---------- helpers ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  /* huiswerk: de titel en de uitleg elk hooguit één regel (zo breed als het scherm), met "…". Past het niet, dan komt
-     er een knop "Lees meer" die alles laat zien. tHtml(tekst) en xHtml(tekst) maken de titel en de uitleg (al
-     ge-escaped). Of het past, meet hwFit() nadat het op het scherm staat. Open blijft open tot de app sluit. */
+  /* huiswerk: de titel staat er altijd helemaal; de uitleg hooguit één regel (zo breed als het scherm), met "…". Past
+     die niet, dan komt er een knop "Lees meer" die alles laat zien. tHtml(tekst) en xHtml(tekst) maken de titel en de
+     uitleg (al ge-escaped). Of het past, meet hwFit() nadat het op het scherm staat. Open blijft open tot de app sluit. */
   const hwOpen = new Set();
   const hwText = (id, title, txt, tHtml, xHtml) => {
+    if (!txt) return tHtml(`<span class="hwl-t">${esc(title)}</span>`);
     const open = hwOpen.has(id);
-    return `<div class="hwlong${open ? ' open' : ''}" data-hwl="${esc(id)}">${tHtml(`<span class="hwl-c">${esc(title)}</span>`)}${txt ? xHtml(`<span class="hwl-c">${esc(txt)}</span>`) : ''}<button class="hwmore" aria-expanded="${open}"><span>${open ? 'Minder' : 'Lees meer'}</span> <i class="chev">›</i></button></div>`;
+    return `<div class="hwlong${open ? ' open' : ''}" data-hwl="${esc(id)}">${tHtml(`<span class="hwl-t">${esc(title)}</span>`)}${xHtml(`<span class="hwl-c">${esc(txt)}</span>`)}<button class="hwmore" aria-expanded="${open}"><span>${open ? 'Minder' : 'Lees meer'}</span> <i class="chev">›</i></button></div>`;
   };
-  /* knop alleen laten zien als de titel of de uitleg niet op één regel past */
+  /* knop alleen laten zien als de uitleg niet op één regel past */
   const hwFit = root => root.querySelectorAll('.hwlong:not(.open)').forEach(w => {
     const cs = [...w.querySelectorAll('.hwl-c')];
     if (cs.some(e => !e.clientHeight)) return; /* (nog) niet zichtbaar: later opnieuw meten */
@@ -1421,8 +1422,8 @@
   .hw .t .vk { display: none; }
   .hw .txt { color: var(--fg2); font-size: 14px; margin-top: 6px; white-space: pre-line; word-wrap: break-word; user-select: text; }
   .hw .meta { color: var(--muted); font: 500 11px var(--f-mono); margin-top: 6px; letter-spacing: .04em; }
-  /* huiswerk: titel en uitleg elk hooguit één regel met "…"; "Lees meer" klapt alles uit (alleen als het niet past) */
-  .hwl-c { display: block; min-width: 0; flex: 1 1 auto; }
+  /* huiswerk: de titel altijd helemaal, de uitleg hooguit één regel met "…"; "Lees meer" klapt hem uit (alleen als het niet past) */
+  .hwl-c, .hwl-t { display: block; min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
   .hwlong:not(.open) .hwl-c { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; white-space: normal; }
   .hwlong.fits .hwmore { display: none; }
   .hwlong.opening .hwl-c { animation: hwlIn .3s cubic-bezier(.2, .8, .2, 1); }
@@ -1660,7 +1661,7 @@
   .ibtn.sm { width: 34px; height: 34px; border-radius: 10px; font: 700 16px var(--f-body); }
   .ibtn:disabled { opacity: .3; }
   /* gemaakt huiswerk: doorgestreept in de gedempte tekstkleur (geen doorzichtigheid, dan blijft het leesbaar) */
-  .hw.isdone .t, .hw.isdone .txt, .hw.isdone .hwl-c { color: var(--muted); text-decoration: line-through; }
+  .hw.isdone .t, .hw.isdone .txt, .hw.isdone .hwl-c, .hw.isdone .hwl-t { color: var(--muted); text-decoration: line-through; }
   /* voorbij (huiswerk, lessen, dagen): rustiger vlak en gedempte kleuren, maar de tekst houdt genoeg contrast (≥ 4.5:1).
      Vroeger: half doorzichtig, en dan werd grijze tekst te grijs */
   .hw.past, .les.gone, .les.pastday, .wkc.past:not(.uit) { background: color-mix(in srgb, var(--surface) 45%, var(--bg)); box-shadow: none; border-color: var(--line); }
