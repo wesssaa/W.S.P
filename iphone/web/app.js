@@ -28,6 +28,31 @@
 
   /* ---------- helpers ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* huiswerk: de titel en de uitleg elk hooguit één regel (zo breed als het scherm), met "…". Past het niet, dan komt
+     er een knop "Lees meer" die alles laat zien. tHtml(tekst) en xHtml(tekst) maken de titel en de uitleg (al
+     ge-escaped). Of het past, meet hwFit() nadat het op het scherm staat. Open blijft open tot de app sluit. */
+  const hwOpen = new Set();
+  const hwText = (id, title, txt, tHtml, xHtml) => {
+    const open = hwOpen.has(id);
+    return `<div class="hwlong${open ? ' open' : ''}" data-hwl="${esc(id)}">${tHtml(`<span class="hwl-c">${esc(title)}</span>`)}${txt ? xHtml(`<span class="hwl-c">${esc(txt)}</span>`) : ''}<button class="hwmore" aria-expanded="${open}"><span>${open ? 'Minder' : 'Lees meer'}</span> <i class="chev">›</i></button></div>`;
+  };
+  /* knop alleen laten zien als de titel of de uitleg niet op één regel past */
+  const hwFit = root => root.querySelectorAll('.hwlong:not(.open)').forEach(w => {
+    const cs = [...w.querySelectorAll('.hwl-c')];
+    if (cs.some(e => !e.clientHeight)) return; /* (nog) niet zichtbaar: later opnieuw meten */
+    const over = cs.some(e => e.scrollHeight > e.clientHeight + 1);
+    w.classList.toggle('fits', !over);
+  });
+  /* de app staat in een shadow root: e.target is dan de host, dus de echte knop uit composedPath halen */
+  document.addEventListener('click', e => {
+    const b = (e.composedPath ? e.composedPath() : [e.target]).find(n => n.classList && n.classList.contains('hwmore'));
+    if (!b) return;
+    const w = b.closest('.hwlong'), open = w.classList.toggle('open');
+    w.classList.toggle('opening', open);
+    if (open) hwOpen.add(w.dataset.hwl); else { hwOpen.delete(w.dataset.hwl); w.classList.remove('fits'); hwFit(w.parentNode); }
+    b.setAttribute('aria-expanded', open);
+    b.firstElementChild.textContent = open ? 'Minder' : 'Lees meer';
+  });
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const toNum = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
@@ -1396,6 +1421,19 @@
   .hw .t .vk { display: none; }
   .hw .txt { color: var(--fg2); font-size: 14px; margin-top: 6px; white-space: pre-line; word-wrap: break-word; user-select: text; }
   .hw .meta { color: var(--muted); font: 500 11px var(--f-mono); margin-top: 6px; letter-spacing: .04em; }
+  /* huiswerk: titel en uitleg elk hooguit één regel met "…"; "Lees meer" klapt alles uit (alleen als het niet past) */
+  .hwl-c { display: block; min-width: 0; flex: 1 1 auto; }
+  .hwlong:not(.open) .hwl-c { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; white-space: normal; }
+  .hwlong.fits .hwmore { display: none; }
+  .hwlong.opening .hwl-c { animation: hwlIn .3s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes hwlIn { from { opacity: .4; } }
+  .hwmore { appearance: none; border: 0; background: var(--surface2); color: var(--fg); font: 600 12.5px var(--f-body); padding: 6px 11px; border-radius: 999px; margin-top: 8px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; position: relative; }
+  .hwmore::before { content: ''; position: absolute; inset: -6px -4px; }
+  .hwmore .chev { font-style: normal; font: 700 14px/1 var(--f-body); color: var(--muted); display: inline-block; transform: rotate(90deg); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .hwlong.open .hwmore .chev { transform: rotate(-90deg); }
+  .hw-in-les .hwmore { background: var(--surface); }
+  .hw.isdone .hwmore { opacity: .7; }
+  @media (prefers-reduced-motion: reduce) { .hwlong.opening .hwl-c { animation: none; } .hwmore .chev { transition: none; } }
   .doc { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
   /* "Uitgelogd bij Zermelo / school": blijft staan tot je weer bent ingelogd */
   .outbar { appearance: none; display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin: 10px 0 2px; padding: 12px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--red) 35%, transparent); background: color-mix(in srgb, var(--red) 8%, var(--surface)); color: var(--fg); font: 600 15px var(--f-body); }
@@ -1622,7 +1660,7 @@
   .ibtn.sm { width: 34px; height: 34px; border-radius: 10px; font: 700 16px var(--f-body); }
   .ibtn:disabled { opacity: .3; }
   /* gemaakt huiswerk: doorgestreept in de gedempte tekstkleur (geen doorzichtigheid, dan blijft het leesbaar) */
-  .hw.isdone .t, .hw.isdone .txt { color: var(--muted); text-decoration: line-through; }
+  .hw.isdone .t, .hw.isdone .txt, .hw.isdone .hwl-c { color: var(--muted); text-decoration: line-through; }
   /* voorbij (huiswerk, lessen, dagen): rustiger vlak en gedempte kleuren, maar de tekst houdt genoeg contrast (≥ 4.5:1).
      Vroeger: half doorzichtig, en dan werd grijze tekst te grijs */
   .hw.past, .les.gone, .les.pastday, .wkc.past:not(.uit) { background: color-mix(in srgb, var(--surface) 45%, var(--bg)); box-shadow: none; border-color: var(--line); }
@@ -1796,6 +1834,8 @@
   .wkc .hwb.done, .tag.hwt.done { background: var(--surface2); color: var(--muted); }
   /* dagen die al geweest zijn: een heel klein beetje grijzer, het HW-labeltje ook */
   .hw-in-les { background: var(--surface2); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+  .hw-in-les .t { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .hw-in-les .t b { min-width: 0; flex: 1 1 auto; display: block; }
   .hw-in-les .txt { margin-top: 4px; font-size: 14px; color: var(--fg2, var(--fg)); white-space: pre-line; }
   .hw-in-les.isdone b, .hw-in-les.isdone .txt { opacity: .5; }
   .wkc.chg::after { content: ''; position: absolute; top: 4px; left: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
@@ -2027,6 +2067,25 @@
   host.id = 'cijferpacks-app';
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#000;';
   const sh = host.attachShadow({ mode: 'open' });
+  /* lang huiswerk: kijken of het op één regel past zodra het op het scherm komt, zichtbaar wordt of van breedte
+     verandert (draaien). Alleen nieuw toegevoegd huiswerk wordt gevolgd, niet elke wijziging in de app. */
+  {
+    let fitQ = 0;
+    const fitSoon = () => { if (!fitQ) fitQ = setTimeout(() => { fitQ = 0; hwFit(sh); }, 30); };
+    /* weggehaald huiswerk (ander tabblad, venster dicht) niet meer volgen */
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { es.forEach(e => { if (!e.target.isConnected) ro.unobserve(e.target); }); fitSoon(); }) : null;
+    new MutationObserver(recs => {
+      let found = false;
+      for (const r of recs) for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        const ws = n.classList.contains('hwlong') ? [n] : n.querySelectorAll('.hwlong');
+        ws.forEach(w => { found = true; if (ro) ro.observe(w); });
+      }
+      if (found) fitSoon();
+    }).observe(sh, { childList: true, subtree: true });
+    if (!ro) addEventListener('resize', fitSoon);
+    if (document.fonts) document.fonts.ready.then(fitSoon);
+  }
   /* lettertypes (Google Fonts); zonder internet valt de app terug op de systeemletters */
   if (!document.getElementById('ip-fonts')) {
     /* lettertypes zitten in de app zelf (sneller, en ook zonder internet); @font-face moet in het document staan, niet in de shadow root */
@@ -3577,8 +3636,7 @@
         const isDone = it.gemaakt || done[it.id];
         html += `<div class="card-box hw${isDone ? ' isdone' : ''}${past ? ' past' : ''}"><div class="em">${emoji(it.vak)}</div><div class="body">
           <div class="t"><span class="vk">${esc(it.vak)}</span>${it.own ? '<span class="tag dim">EIGEN</span>' : ''}${it.badge ? `<span class="tag red">${it.badge}</span>` : ''}${it.toets ? '<span class="tag">TOETS</span>' : ''}${it.uur ? `<span class="tag dim">${esc(it.uur)}e uur</span>` : ''}</div>
-          <div class="t" style="margin-top:2px">${esc(it.onderwerp || 'Huiswerk')}</div>
-          ${it.huiswerk ? `<div class="txt">${esc(it.huiswerk)}</div>` : ''}
+          ${hwText(it.id, it.onderwerp || 'Huiswerk', it.huiswerk, t => `<div class="t" style="margin-top:2px">${t}</div>`, x => `<div class="txt">${x}</div>`)}
           <div class="meta">${it.own ? `<button class="bell" data-ownedit="${esc(it.id)}">Aanpassen</button> · ` : ''}${it.docent ? docBtn(it.docent) + ' · ' : ''}<button class="bell${(hwRules.item || {})[it.id] ? ' own' : ''}" data-bell="${esc(it.id)}" data-vak="${esc(it.vak)}">${ICONS.bell} ${isDone ? 'Gemaakt' : esc(ruleLabel(ruleFor(it.id, it.vak)))}</button></div>
         </div><button class="check${isDone ? ' on' : ''}" data-id="${esc(it.id)}" aria-label="Gemaakt">${isDone ? '✓' : ''}</button></div>`;
       });
@@ -3898,7 +3956,8 @@
       if (!h) return '';
       return `<div class="setting-h sub">Huiswerk</div>` + h.items.map(it => {
         const ok = it.gemaakt || done[it.id];
-        return `<div class="hw-in-les${ok ? ' isdone' : ''}"><div class="t">${it.toets ? '<span class="tag">TOETS</span> ' : ''}${it.own ? '<span class="tag dim">EIGEN</span> ' : ''}<b>${esc(it.onderwerp || 'Huiswerk')}</b>${ok ? ' <span class="tag dim">✓ GEMAAKT</span>' : ''}</div>${it.huiswerk ? `<div class="txt">${esc(it.huiswerk)}</div>` : ''}</div>`;
+        const tags = `${it.toets ? '<span class="tag">TOETS</span> ' : ''}${it.own ? '<span class="tag dim">EIGEN</span> ' : ''}`, okTag = ok ? ' <span class="tag dim">✓ GEMAAKT</span>' : '';
+        return `<div class="hw-in-les${ok ? ' isdone' : ''}">${hwText('les-' + it.id, it.onderwerp || 'Huiswerk', it.huiswerk, t => `<div class="t">${tags}<b>${t}</b>${okTag}</div>`, x => `<div class="txt">${x}</div>`)}</div>`;
       }).join('') + '<button class="linkbtn" data-a="tohw" style="border-bottom:0">Naar Huiswerk ›</button>';
     };
     /* nog geen rooster: de hele week (nu of later) zonder één les. Dan is het geen "vrij", tenzij er een vakantie of
