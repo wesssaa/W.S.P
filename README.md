@@ -77,7 +77,7 @@ Zet bij Obtainium onder **Filter APKs by regular expression** (bij het toevoegen
 
 ## Broncode en licentie
 
-Alle code van C.R.H staat in deze repository: de Android-app in [`app`](app), de iPhone-app in [`iphone`](iphone) (ook los in [C.R.H voor iPhone](https://github.com/wesssaa/W.S.P-iPhone)) en een voorbeeld met nepgegevens in [`preview`](preview).
+Alle code van C.R.H staat in deze repository: de Android-app in [`app`](app), de iPhone-app in [`iphone`](iphone) (ook los in [C.R.H voor iPhone](https://github.com/wesssaa/W.S.P-iPhone)).
 
 De code valt onder de [GNU GPL versie 3](LICENSE). Je mag hem bekijken, kopiëren, aanpassen en zelf verder verspreiden. Deel je een aangepaste versie, dan moet die ook onder de GPL 3 vallen, met de broncode erbij.
 

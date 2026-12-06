@@ -7,7 +7,6 @@
 !/schoolregels.html
 !/app/
 !/iphone/
-!/preview/
 
 # NOOIT op GitHub: de sleutels waarmee de app getekend wordt, en het wachtwoord ervan.
 # Zonder deze bestanden kan niemand een update maken die over C.R.H heen installeert.
@@ -23,9 +22,6 @@
 *.apk
 *.idsig
 *.ipa
-
-# Music Edition-test (hoort niet bij C.R.H)
-/preview/metrolist.html
 
 # eigen git van de iPhone-map (die heeft een eigen repository)
 /iphone/.git/
