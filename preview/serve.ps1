@@ -23,11 +23,11 @@ while ($true) {
     continue
   }
   # POST /crashtest: "Simuleer crashmelding" in de preview stuurt een echte testmelding naar ntfy. Het geheime
-  # onderwerp leest de server uit CrashReporter.java, zodat het niet in de (openbare) preview-pagina staat.
+  # onderwerp leest de server uit app\crash-topic.txt (staat niet op GitHub), zodat het nergens openbaar staat.
   if ($c.Request.HttpMethod -eq 'POST' -and $p -eq 'crashtest') {
     try {
-      $src = [IO.File]::ReadAllText((Join-Path $root 'app\src\nl\cijferpacks\app\CrashReporter.java'))
-      $topic = [regex]::Match($src, 'TOPIC = "([A-Za-z0-9_-]+)"').Groups[1].Value
+      $topic = ([IO.File]::ReadAllText((Join-Path $root 'app\crash-topic.txt'))).Trim() -replace '[^A-Za-z0-9_-]', ''
+      if (-not $topic) { throw 'app\crash-topic.txt is leeg' }
       $os = if ($c.Request.QueryString['os'] -eq 'ios') { 'iPhone' } else { 'Android' }
       $body = "TEST: gesimuleerde crash vanuit de preview ($os)`nDit is een testcrash vanuit het ontwikkelaarsscherm"
       $h = @{ Title = "[TEST] W.S.P $os preview crash"; Tags = 'test_tube'; Priority = 'default' }
@@ -37,7 +37,9 @@ while ($true) {
     $c.Response.Close()
     continue
   }
-  if ($p -eq '' -or $p.EndsWith('/')) { $p += 'index.html' }
+  # de preview opent op http://localhost:<poort>/: dan meteen door naar /preview/
+  if ($p -eq '') { $c.Response.Redirect('/preview/'); $c.Response.Close(); continue }
+  if ($p.EndsWith('/')) { $p += 'index.html' }
   $f = [IO.Path]::GetFullPath((Join-Path $root $p))
   if ($f.StartsWith($root) -and (Test-Path $f -PathType Leaf)) {
     $b = [IO.File]::ReadAllBytes($f)
