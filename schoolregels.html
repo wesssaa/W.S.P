@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Schoolregels uitgelegd</title>
+<style>
+  /* Kleur: wit of zwart. Puur zwart-wit; omkeren = 'let op'. */
+  :root{
+    --paper:#ffffff; --ink:#000000; --mid:#5e5e5e; --rule:#d6d6d6;
+    --ease:cubic-bezier(.22,.8,.2,1);
+    color-scheme:light;
+  }
+  /* Zwart: volgt het systeem of de viewer, tenzij je zelf Wit of Zwart kiest (data-kleur) */
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]):not([data-kleur="wit"]){ --paper:#000000; --ink:#ffffff; --mid:#a3a3a3; --rule:#333333; color-scheme:dark; }
+  }
+  :root[data-theme="dark"]:not([data-kleur="wit"]),
+  :root[data-kleur="zwart"]{ --paper:#000000; --ink:#ffffff; --mid:#a3a3a3; --rule:#333333; color-scheme:dark; }
+
+  /* Lettertype: Strak */
+  :root{
+    --display:"Archivo",system-ui,sans-serif; --body:"Public Sans",system-ui,sans-serif;
+    --h1w:900; --hw:800; --var:"wdth" 125; --var2:"wdth" 112; --track:-.03em; --h1lh:.9; --h1size:clamp(30px,8.4vw,118px);
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+  .wrap{max-width:1120px;margin:0 auto;padding-left:max(24px, env(safe-area-inset-left, 0px));padding-right:max(24px, env(safe-area-inset-right, 0px))}
+
+  /* Bovenbalk */
+  .bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 16px;padding:20px 0}
+  .school{font-family:var(--display);font-weight:var(--hw);font-size:17px;font-variation-settings:var(--var2)}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .seg{position:relative;display:inline-flex;border:2px solid var(--ink);border-radius:999px;padding:3px;gap:2px}
+  .seg button{all:unset;cursor:pointer;position:relative;z-index:1;padding:7px 15px;font:700 15px var(--body);text-align:center;border-radius:999px;transition:color .35s var(--ease),background .35s var(--ease)}
+  .seg button[aria-pressed="true"]{color:var(--paper);background:var(--ink)}
+  .seg button:not([aria-pressed="true"]):hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+  .seg button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+
+  /* Kop */
+  .hero{padding:44px 0 40px;border-bottom:2px solid var(--ink)}
+  h1{font-family:var(--display);font-weight:var(--h1w);font-size:var(--h1size);line-height:var(--h1lh);letter-spacing:var(--track);margin:0;font-variation-settings:var(--var)}
+  h1 .line{display:block;overflow:hidden;padding-bottom:.08em}
+  h1 .line span{display:block;animation:rise .9s var(--ease) both}
+  h1 .line:nth-child(2) span{animation-delay:.09s}
+  @keyframes rise{from{transform:translateY(105%)}to{transform:none}}
+  .intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:24px 48px;align-items:end;margin-top:36px;animation:fade .8s .35s var(--ease) both}
+  .intro p{margin:0;max-width:52ch;font-size:19px}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .search{width:100%;font:17px var(--body);color:var(--ink);background:transparent;border:0;border-bottom:2px solid var(--ink);padding:10px 0;border-radius:0}
+  .search::placeholder{color:var(--mid)}
+  .search:focus{outline:none;border-bottom-width:4px;padding-bottom:8px}
+
+  /* Groepen */
+  .group{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0 40px;border-bottom:1px solid var(--rule);padding:28px 0}
+  .group h2{font-family:var(--display);font-weight:var(--hw);font-size:19px;margin:18px 0 0;position:sticky;top:20px;align-self:start;font-variation-settings:var(--var2)}
+  .group h2 small{display:block;font:400 14px var(--body);color:var(--mid);margin-top:2px}
+  .items{display:flex;flex-direction:column}
+  .item + .item{border-top:1px solid var(--rule)}
+  .head{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:16px;align-items:center;padding:18px 0}
+  .head:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+  .head h3{font-family:var(--display);font-weight:var(--hw);font-size:clamp(23px,2.8vw,31px);line-height:1.12;letter-spacing:-.015em;margin:0;font-variation-settings:var(--var2)}
+  .head p{margin:4px 0 0;color:var(--mid);font-size:16px}
+  .pm{width:44px;height:44px;border:2px solid var(--ink);border-radius:50%;position:relative;transition:background .3s var(--ease)}
+  .pm::before,.pm::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:2px;background:var(--ink);transform:translate(-50%,-50%);transition:transform .45s var(--ease),background .3s}
+  .pm::after{transform:translate(-50%,-50%) rotate(90deg)}
+  .item.open .pm{background:var(--ink)}
+  .item.open .pm::before,.item.open .pm::after{background:var(--paper)}
+  .item.open .pm::after{transform:translate(-50%,-50%) rotate(0deg)}
+
+  .panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--ease)}
+  .item.open .panel{grid-template-rows:1fr}
+  .panel > div{overflow:hidden}
+  .inner{padding:4px 0 30px;max-width:66ch;opacity:0;transform:translateY(-8px);transition:opacity .35s var(--ease),transform .45s var(--ease)}
+  .item.open .inner{opacity:1;transform:none;transition-delay:.12s}
+
+  .inner h4{font-family:var(--display);font-weight:var(--hw);font-size:19px;margin:26px 0 6px;font-variation-settings:var(--var2)}
+  .inner ul{margin:6px 0;padding-left:1.1em}
+  .inner li{margin:5px 0}
+  .inner li::marker{color:var(--mid)}
+  .inner p{margin:8px 0}
+  .kern{font-size:20px;line-height:1.45;margin:0 0 6px!important}
+  .letop{background:var(--ink);color:var(--paper);padding:14px 18px;border-radius:14px;margin:18px 0 0}
+  .goed{border:2px solid var(--ink);padding:12px 16px;border-radius:14px;margin:18px 0 0}
+  table{border-collapse:collapse;width:100%;margin:8px 0;font-size:16px}
+  th,td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--rule)}
+  th{font-weight:700;border-bottom:2px solid var(--ink)}
+  td:first-child{white-space:nowrap;font-weight:700;width:4.5em}
+
+  /* Artikel achter elk punt */
+  .art{display:inline-block;margin-left:6px;padding:0 8px;font-size:13px;line-height:1.65;font-weight:700;border:1px solid var(--rule);border-radius:999px;color:var(--mid);white-space:nowrap;vertical-align:1px;font-variant-numeric:tabular-nums}
+  .letop .art{border-color:color-mix(in srgb,var(--paper) 40%,transparent);color:color-mix(in srgb,var(--paper) 75%,transparent)}
+
+  /* Pdf-link onder elk stukje */
+  .waar{display:inline-flex;align-items:center;gap:7px;margin:8px 0 2px;font-size:14px;color:var(--mid);text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:1px;transition:color .2s,border-color .2s}
+  .waar::before{content:"";width:11px;height:14px;flex:none;border:1.5px solid currentColor;border-radius:2px;background:linear-gradient(currentColor,currentColor) 2px 4px/5px 1.5px no-repeat,linear-gradient(currentColor,currentColor) 2px 7.5px/5px 1.5px no-repeat}
+  .waar:hover,.waar:focus-visible{color:var(--ink);border-color:var(--ink)}
+
+  /* Link naar de map met originele pdf's */
+  .map{display:grid;gap:4px;margin:40px 0 0;padding:24px 28px;border:2px solid var(--ink);border-radius:24px;text-decoration:none;transition:background .35s var(--ease),color .35s var(--ease)}
+  .map-t{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+  .map-t{font-family:var(--display);font-weight:var(--hw);font-size:clamp(22px,2.8vw,30px);line-height:1.15;font-variation-settings:var(--var2)}
+  .map-s{color:var(--mid);font-size:16px;transition:color .35s var(--ease)}
+  .map:hover,.map:focus-visible{background:var(--ink);color:var(--paper)}
+  .map:hover .map-s,.map:focus-visible .map-s{color:color-mix(in srgb,var(--paper) 75%,transparent)}
+  @media (max-width:760px){ .map{padding:20px;border-radius:20px} }
+
+  .empty{padding:48px 0;font-size:19px;display:none}
+  .hide{display:none}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  footer{padding:40px 0 56px;color:var(--mid);font-size:15px}
+  footer p{max-width:70ch;margin:0 0 8px}
+  .juridisch{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;padding-top:16px;border-top:1px solid var(--rule)}
+  .juridisch a,.juridisch button{color:var(--ink);text-underline-offset:3px}
+  .juridisch button{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
+  .juridisch button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+  /* Melding bij openen: voorwaarden en lettertypes van Google */
+  .melding{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:0 max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));pointer-events:none}
+  .melding[hidden]{display:none!important}
+  .melding-box{pointer-events:auto;max-width:720px;margin:0 auto;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:24px;padding:22px 24px;box-shadow:0 18px 50px color-mix(in srgb,var(--ink) 22%,transparent);animation:omhoog .55s var(--ease) both}
+  @keyframes omhoog{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  .melding h2{font-family:var(--display);font-weight:var(--hw);font-size:22px;line-height:1.2;margin:0 0 8px;font-variation-settings:var(--var2)}
+  .melding p{margin:0 0 8px;font-size:16px}
+  .melding ul{margin:4px 0 12px;padding-left:1.1em;font-size:16px}
+  .melding li{margin:3px 0}
+  .melding .lees{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;margin:0 0 16px}
+  .melding .knoppen{display:flex;flex-wrap:wrap;gap:10px}
+  .melding .knoppen button{all:unset;cursor:pointer;padding:11px 20px;border-radius:999px;font:700 16px var(--body);border:2px solid var(--ink);transition:background .3s var(--ease),color .3s var(--ease)}
+  .melding .knoppen .ja{background:var(--ink);color:var(--paper)}
+  .melding .knoppen button:hover{background:color-mix(in srgb,var(--ink) 85%,transparent);color:var(--paper)}
+  .melding .knoppen button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+  body.met-melding{padding-bottom:320px}
+
+  @media (max-width:760px){
+    .wrap{padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+    .intro{grid-template-columns:1fr}
+    .group{grid-template-columns:1fr;padding:20px 0}
+    .group h2{position:static;margin:0 0 4px}
+    .head{grid-template-columns:minmax(0,1fr) 40px}
+    .pm{width:40px;height:40px}
+    .seg button{padding:6px 11px;font-size:14px}
+  }
+
+  .papier{display:none}
+
+  /* Printen en pdf: alles open, zwart op wit, geen knoppen */
+  @media print{
+    :root:root:root:root{ --paper:#ffffff; --ink:#000000; --mid:#4a4a4a; --rule:#cfcfcf; color-scheme:light; }
+    @page{ margin:16mm 14mm; }
+    body{font-size:11.5pt;line-height:1.5;padding:0!important}
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation:none!important;transition:none!important}
+    .bar,.search,.melding,.pm,.juridisch,#privacy-pagina,.scherm{display:none!important}
+    .papier{display:inline}
+    .hero{padding:0 0 18px}
+    h1{font-size:44pt}
+    .intro{display:block;margin-top:16px}
+    .group{display:block;padding:14px 0;break-inside:auto}
+    .group h2{position:static;margin:0 0 4px;font-size:15pt}
+    .head{display:block;padding:10px 0 4px;cursor:auto}
+    .head h3{font-size:18pt;break-after:avoid}
+    .panel{display:block!important}
+    .panel > div{overflow:visible}
+    .inner{opacity:1!important;transform:none!important;padding-bottom:12px;max-width:none}
+    .inner h4{break-after:avoid;font-size:13pt}
+    li,tr,.letop,.goed{break-inside:avoid}
+    .letop,.art{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .map{break-inside:avoid;margin-top:20px}
+    footer{padding:18px 0 0}
+  }
+
+  ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;animation-delay:0s!important;transition-delay:0s!important}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="school">Onofficiële samenvatting, gemaakt door een leerling</span>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Kleur van de pagina" id="kleur">
+        <button type="button" data-set="wit" aria-pressed="true">Wit</button>
+        <button type="button" data-set="zwart" aria-pressed="false">Zwart</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="hero">
+    <h1><span class="line"><span>Wat mag wel,</span></span><span class="line"><span>en wat niet?</span></span></h1>
+    <div class="intro">
+      <p>Alle regels uit het leerlingportaal (Downloads, map Protocollen en regelingen) in gewone taal. <span class="scherm">Klik op een onderwerp om het te openen.</span><span class="papier">Dit is een onofficiële samenvatting, gemaakt door een leerling. Alleen de originele documenten van school gelden.</span> Achter elk punt staat het artikel of de regel, en onder elk stukje de pagina in de pdf.</p>
+      <label><span class="vh">Zoeken</span><input class="search" id="zoek" type="search" placeholder="Zoek, bijv. pet, toets of vrij" autocomplete="off"></label>
+    </div>
+  </header>
+
+  <main id="lijst"></main>
+  <p class="empty" id="leeg" role="status"></p>
+
+  <a class="map" href="https://leerlingen.ichthuscollege.nl/Portaal/Downloads?folder1284=46707" target="_blank" rel="noopener">
+    <span class="map-t">Alle originele pdf's</span>
+    <span class="map-s">Leerlingportaal, Downloads, map Protocollen en regelingen. Je moet ingelogd zijn op het leerlingportaal.</span>
+  </a>
+
+  <footer>
+    <p>Dit is een samenvatting. Bij twijfel geldt altijd de echte tekst in de pdf's op het leerlingportaal.</p>
+    <p>Hoe je de labels leest: “art. 15 lid 2” is artikel 15, lid 2. “regel A6” is regel A6 uit het protocol sociale media. “§ 2.2” is hoofdstuk 2.2 van de gedragscode. Heeft een document geen nummers, dan staat het kopje erbij.</p>
+    <p>Let op: het leerlingenstatuut is van 2017–2019. Sommige regels daaruit (zoals over roken) kunnen inmiddels anders zijn.</p>
+    <nav class="juridisch" aria-label="Over deze pagina">
+      <a href="#disclaimer">Disclaimer</a>
+      <a href="#privacy-pagina">Privacy en cookies</a>
+      <a href="#voorwaarden">Gebruiksvoorwaarden</a>
+      <button type="button" id="instellingen">Cookie-instellingen</button>
+    </nav>
+  </footer>
+</div>
+
+<div class="melding" id="melding" role="dialog" aria-labelledby="melding-t" aria-describedby="melding-p" hidden>
+  <div class="melding-box">
+    <h2 id="melding-t">Voordat je verder leest</h2>
+    <p id="melding-p">Dit is een onofficiële samenvatting, gemaakt door een leerling. Alleen de originele pdf's van school gelden.</p>
+    <ul>
+      <li>Deze pagina plaatst geen cookies en houdt niet bij wat je doet.</li>
+      <li>Accepteer je, dan worden de lettertypes geladen van Google Fonts. Google ziet dan je IP-adres.</li>
+      <li>Weiger je, dan gebruikt de pagina de letters van je eigen apparaat. Alles werkt dan nog steeds.</li>
+    </ul>
+    <div class="lees"><a href="#privacy-pagina" data-lees>Privacy en cookies</a><a href="#voorwaarden" data-lees>Gebruiksvoorwaarden</a><a href="#disclaimer" data-lees>Disclaimer</a></div>
+    <p>Door de pagina te gebruiken ga je akkoord met de gebruiksvoorwaarden.</p>
+    <div class="knoppen">
+      <button type="button" class="ja" id="accepteer">Accepteren</button>
+      <button type="button" id="weiger">Weigeren</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const P = 'https://leerlingen.ichthuscollege.nl/Media/view/';
+const DOC = {
+  tel:   [P+'12307/Telefoonbeleid%20(september%202025).pdf', 'Telefoonbeleid'],
+  ict:   [P+'12483/Gedragscode%20gebruik%20ICT%20middelen.pdf', 'Gedragscode ICT'],
+  poster:[P+'12484/Poster%20ICT%20leefregels%20Ichthus%20College.pdf', 'Poster ICT-leefregels'],
+  stat:  [P+'12306/Leerlingenstatuut%202016.pdf', 'Leerlingenstatuut'],
+  google:[P+'10744/Privacy%20en%20Google%20(SIVON).pdf', 'Privacy en Google'],
+  priv:  [P+'12601/Privacyverklaring.pdf', 'Privacyverklaring'],
+  cam:   [P+'10746/Protocol%20cameratoezicht.pdf', 'Protocol cameratoezicht'],
+  sm:    [P+'12308/Protocol%20omgang%20sociale%20media%20201102.pdf', 'Protocol sociale media'],
+  verlof:[P+'10745/Verlofregeling%20leerlingen.pdf', 'Verlofregeling'],
+  verz:  [P+'10904/Verzekeringsinfo%202024-2025.pdf', 'Verzekeringsinfo']
+};
+/* [[doc:pagina]] wordt een pdf-link, {{...}} wordt een artikel-label */
+const bron = h => h
+  .replace(/\[\[(\w+):(\d+)\]\]/g,(_,d,p)=>`<a class="waar" href="${DOC[d][0]}#page=${p}" target="_blank" rel="noopener">${DOC[d][1]}, pagina ${p}</a>`)
+  .replace(/\{\{(.+?)\}\}/g,(_,a)=>`<span class="art">${a}</span>`);
+
+const GROEPEN = [
+  {id:'leraren', t:'Voor leraren', s:'Waar medewerkers zich aan houden'},
+  {id:'school', t:'Op school', s:'In het gebouw en op het plein'},
+  {id:'les', t:'Lessen en toetsen', s:'Wat jij moet en wat de leraar moet'},
+  {id:'online', t:'Online en ICT', s:'Laptops, internet, AI en privacy'},
+  {id:'rechten', t:'Rechten en straffen', s:'Wat je mag verwachten'},
+  {id:'hulp', t:'Als er iets is', s:'Bij wie je terechtkunt'},
+  {id:'over', t:'Over deze pagina', s:'Disclaimer, privacy en voorwaarden'}
+];
+
+const ITEMS = [
+{id:'leraren', g:'leraren', t:'Regels voor leraren', k:'Telefoon, sociale media, toetsen en camerabeelden.',
+ z:'leraar leraren docent docenten medewerker personeel regels telefoon sociale media vrienden groepsapp',
+ h:`<p class="kern">Leraren hebben een voorbeeldfunctie. Voor hen gelden deze regels uit dezelfde documenten.</p>
+<h4>Telefoon</h4>
+<ul><li>Alleen gebruiken als het nodig is voor het werk, bijvoorbeeld om in te loggen met een code. {{kopje Telefoonbeleid medewerkers}}</li>
+<li>Daarna gaat de telefoon in de tas, onzichtbaar voor leerlingen. {{kopje Telefoonbeleid medewerkers}}</li>
+<li>Niet op hun telefoon kijken als er leerlingen in de buurt zijn, dus niet op de gang en niet in het lokaal. {{kopje Telefoonbeleid medewerkers}}</li>
+<li>In ruimtes waar geen leerlingen mogen komen, mogen ze hun telefoon wel gebruiken. {{kopje Telefoonbeleid medewerkers}}</li></ul>
+[[tel:1]]
+<ul><li>Alle medewerkers helpen het telefoonbeleid te handhaven, in de pauzes en tijdens lestijd. {{kopje Handhaving door iedereen}}</li></ul>
+[[tel:2]]
+<h4>Sociale media op het werk</h4>
+<ul><li>Leraren mogen met hun privéaccount geen vrienden worden met leerlingen of ouders. {{regel A6}}</li>
+<li>In de les niet actief op sociale media, tenzij de schoolleiding het goedvindt. {{regel A1}}</li>
+<li>Een leraar mag een groepsapp voor de klas maken voor praktische dingen, zoals lesuitval of huiswerk. Wie niet in de app kan, krijgt het via de mail. {{regel B1}}</li>
+<li>Praat een leraar online mee over school, dan moet erbij staan dat hij of zij op deze school werkt, en in welke functie. {{regel B2}}</li>
+<li>Loopt een gesprek online uit de hand, dan schakelt de leraar meteen de leidinggevende in. {{regel B3}}</li></ul>
+[[sm:7]]
+<h4>Sociale media privé</h4>
+<ul><li>Geen gegevens van leerlingen, ouders of collega's delen, en de school niet beschadigen. {{regel C1}}</li>
+<li>Geen standpunten uitdragen die tegen de missie van de school ingaan. {{regel C2}}</li>
+<li>Bij een eigen mening over school: erbij zetten dat het een persoonlijke mening is. {{regel C4}}</li></ul>
+<div class="letop">Houdt een medewerker zich niet aan het protocol, dan volgt een waarschuwing, berisping, schorsing of zelfs ontslag. {{sancties 2 en 4}}</div>
+[[sm:8]]
+<h4>Toetsen en huiswerk</h4>
+<ul><li>Een toets moet de leraar minstens 1 week van tevoren opgeven. {{art. 15 lid 2}}</li>
+<li>Een werkstuk moet de leraar minstens 1 maand van tevoren opgeven. {{art. 15 lid 4}}</li>
+<li>Een gemaakte toets moet binnen 5 schooldagen nagekeken zijn. {{art. 15 lid 10}}</li>
+<li>Het cijfer moet binnen 10 schooldagen na de toets in SOM staan. {{art. 15 lid 11}}</li>
+<li>Na het nakijken bespreekt de leraar de toets met de klas. {{art. 15 lid 9}}</li>
+<li>Een leerling mag zijn of haar eigen gemaakte toets altijd bekijken, zodat je ziet wat er fout ging. Dat heet inzage. {{art. 15 lid 17}}</li>
+<li>De leraar geeft niet al het huiswerk tegelijk op, maar verdeelt het over de week en over het schooljaar. {{art. 14 lid 3}}</li>
+<li>Een klas krijgt in een gewone lesweek maximaal 5 toetsen, en nooit meer dan 2 op één dag. Wat telt als toets staat er niet precies bij. Aan het begin van artikel 15 worden repetities, s.o.'s, mondelinge presentaties en verslagen genoemd. {{art. 15 lid 7}}</li></ul>
+[[stat:7]]
+<h4>Camerabeelden</h4>
+<ul><li>Alleen aangewezen medewerkers mogen beelden terugkijken, altijd met z'n tweeën, en ze moeten erover zwijgen. {{kopje Terugkijken van camerabeelden}}</li>
+<li>ICT-medewerkers onderhouden het systeem maar mogen de beelden niet bekijken. {{kopje Systeembeheer}}</li></ul>
+[[cam:4]]
+<div class="goed">Medewerkers hebben daarnaast een eigen gedragscode voor ICT. Die staat niet in deze map. {{§ 1 Inleiding}}</div>
+[[ict:3]]`},
+
+{id:'telefoon', g:'school', t:'Telefoon: thuis of in de kluis', k:'Wat je met je telefoon, oordopjes en smartwatch mag.',
+ z:'mobiel smartphone oortjes airpods koptelefoon smartwatch tablet kluis innemen afpakken',
+ h:`<p class="kern">Zodra je het schoolterrein (binnen het hek) op loopt, staat je telefoon uit en ligt hij in je kluis.</p>
+<h4>Voor welke spullen geldt het?</h4>
+<ul><li>Telefoon, oordopjes (ook draadloos), koptelefoons, smartwatch en tablet. {{kopje Telefoonbeleid leerlingen}}</li></ul>
+<h4>Wat moet je doen?</h4>
+<ul><li>Het liefst laat je ze thuis. {{kopje Telefoonbeleid leerlingen}}</li>
+<li>Neem je ze mee? Zet ze uit vóór je het terrein op gaat en leg ze meteen in je kluis. {{kopje Telefoonbeleid leerlingen}}</li>
+<li>In je broekzak, jaszak of tas telt ook als bij je hebben. Dan wordt hij ingenomen. {{kopje Telefoonbeleid leerlingen}}</li>
+<li>Pas buiten het schoolterrein mag je hem weer gebruiken. {{kopje Telefoonbeleid leerlingen}}</li>
+<li>Spreekt een medewerker je erop aan, dan moet je je naam en klas zeggen. {{kopje Telefoonbeleid leerlingen}}</li></ul>
+[[tel:1]]
+<h4>Als hij wordt ingenomen</h4>
+<table><tr><th>Keer</th><th>Wat er gebeurt</th></tr>
+<tr><td>1e</td><td>Om 15.30 uur zelf ophalen bij het opvanglokaal. {{kopje Maatregelen}}</td></tr>
+<tr><td>2e</td><td>Hetzelfde, en je mentor belt je ouders. {{kopje Maatregelen}}</td></tr>
+<tr><td>3e</td><td>Je ouders halen hem op, je hebt een gesprek met de leerjaarcoördinator en de volgende dag een vierkant rooster (de hele dag op school). {{kopje Maatregelen}}</td></tr>
+<tr><td>4e</td><td>Je ouders komen voor een gesprek. Komen ze niet, dan blijft de telefoon op school tot de week voor de zomervakantie. Plus een straf op maat. {{kopje Maatregelen}}</td></tr>
+<tr><td>5e+</td><td>De afdelingsdirecteur bepaalt wat er gebeurt. {{kopje Maatregelen}}</td></tr></table>
+<p>Gebeurt het in de les, dan word je even uit de les gestuurd en lever je hem zelf in bij het opvanglokaal. {{kopje Maatregelen}}</p>
+[[tel:2]]
+<h4>Uitzonderingen</h4>
+<div class="goed">Vanaf klas 4 mag je in een tussenuur en in de tweede pauze het terrein af, en dan mag je telefoon wel. In de eerste pauze blijft iedereen op het terrein. {{kopje Handhaving door iedereen}}</div>
+[[tel:2]]
+<div class="goed">In de bus naar een schooluitje mag je je telefoon gebruiken. {{kopje Buitenschoolse activiteiten}}</div>
+<div class="letop">Raakt je telefoon kwijt of kapot, ook in je kluis? Dan betaalt school niks. {{kopje Buitenschoolse activiteiten}}</div>
+[[tel:4]]`},
+
+{id:'gedrag', g:'school', t:'Gedrag, kleding en verboden spullen', k:'Pet op, eten in de klas, roken: wat wel en niet mag.',
+ z:'kleding pet hoofddeksel petje capuchon eten drinken roken alcohol drugs wapens muziek speaker pauze gedrag',
+ h:`<p class="kern">Doe mee aan een veilige, rustige school en volg aanwijzingen van medewerkers op. {{art. 19B lid 1 en 8}}</p>
+<h4>Kleding</h4>
+<ul><li>Kleding moet veilig zijn en je niet hinderen bij je werk. Bij gym en praktijkvakken gelden eigen regels. {{art. 19B lid 3}}</li>
+<li>Geen uitdagende of aanstootgevende kleding. {{art. 19B lid 4}}</li>
+<li>Geen teksten of tekens die racistisch, discriminerend of godslasterlijk zijn. {{art. 19B lid 5}}</li>
+<li>Geen pet of andere hoofdbedekking op het schoolterrein. {{art. 19B lid 6}}</li></ul>
+[[stat:9]]
+<h4>Pauzes, eten en drinken</h4>
+<ul><li>Eten en drinken alleen op de plekken waar dat mag. {{art. 19A lid 3}}</li>
+<li>Pauzes en tussenuren breng je door op de plekken die school aanwijst. De bovenbouw mag in tussenuren het plein af, op eigen risico. {{art. 19A lid 2}}</li></ul>
+[[stat:8]]
+<h4>Netjes en rustig</h4>
+<ul><li>Laat het gebouw en het plein netjes achter. {{art. 19B lid 7}}</li>
+<li>Geluid van muziek mag anderen niet storen. {{art. 19B lid 13}}</li></ul>
+[[stat:9]]
+<ul><li>Oordopjes gebruik je alleen voor jezelf. Bluetooth-speakers zijn niet toegestaan. {{§ 2.3}}</li></ul>
+[[ict:7]]
+<ul><li>Ga je tijdens schooltijd naar huis, bijvoorbeeld omdat je ziek bent? Meld je af bij het opvanglokaal. {{art. 16 lid 2}}</li></ul>
+[[stat:8]]
+<h4>Verboden spullen</h4>
+<div class="letop">Alcohol en drugs zijn streng verboden, ook bij schooluitjes. {{art. 19B lid 9}} Wapens, dingen die op wapens lijken en andere gevaarlijke voorwerpen ook. {{art. 19B lid 12}}</div>
+<p>Volgens het statuut mogen alleen bovenbouwleerlingen roken, binnen de markering op het achterplein. Dat stuk is oud, dus check het bij je mentor. {{art. 19B lid 10}}</p>
+[[stat:9]]`},
+
+{id:'camera', g:'school', t:'Camera\'s op school', k:'Waar ze hangen en wie de beelden mag zien.',
+ z:'camera beelden toezicht bewaking filmen',
+ h:`<p class="kern">De camera's zijn er voor de veiligheid. In klaslokalen, wc's en kleedkamers hangen ze niet. {{kopje Zichtbaarheid camera's}}</p>
+<h4>Waar en wie kijkt</h4>
+<ul><li>Bij de ingang hangt een bordje dat er camera's zijn. {{kopje Zichtbaarheid camera's}}</li>
+<li>Medewerkers met toezicht kunnen live meekijken in de loge. {{kopje Live meekijken}}</li>
+<li>Terugkijken mag alleen door een paar aangewezen mensen, altijd met z'n tweeën. Elke keer wordt opgeschreven. {{kopje Terugkijken van camerabeelden}}</li>
+<li>Een verborgen camera mag alleen in uitzonderlijke gevallen (zoals diefstal die niet stopt), tijdelijk en met toestemming van de medezeggenschapsraad. {{kopje Zichtbaarheid camera's}}</li></ul>
+[[cam:4]]
+<h4>Bewaren</h4>
+<ul><li>Beelden worden 21 dagen bewaard en dan gewist, behalve als er iets gebeurd is. {{kopje Bewaren van beelden}}</li>
+<li>Beelden gaan alleen naar buiten als politie of justitie erom vraagt. {{kopje Verstrekken aan derden}}</li></ul>
+[[cam:5]]
+<h4>Zelf beelden zien</h4>
+<div class="goed">Ben je slachtoffer van geweld of bedreiging? Dan kun je vragen of je de beelden mag zien, samen met een bevoegde medewerker. {{kopje Het recht op inzage}}</div>
+[[cam:6]]`},
+
+{id:'verzekering', g:'school', t:'Verzekering en kapotte spullen', k:'Betaalt school als er iets kapotgaat of je je bezeert?',
+ z:'verzekering schade fiets kapot ongeluk bril reis annuleren gestolen paspoort',
+ h:`<p class="kern">Meestal niet. Je eigen verzekering gaat altijd voor.</p>
+<h4>Ongeluk en spullen</h4>
+<ul><li><strong>Ongeluk:</strong> de verzekering van school betaalt pas als jullie eigen verzekering het niet dekt. Het eigen risico betaalt school nooit. {{kopje Verzekeringen}}</li>
+<li><strong>Fiets:</strong> hang hem in de beugel. Fietsen met een voorrek of mand passen er slecht in en vallen sneller om. {{kopje Materiële schade}}</li>
+<li><strong>Jas en spullen:</strong> leg ze in je kluis. {{kopje Materiële schade}}</li></ul>
+[[verz:2]]
+<h4>Wie betaalt bij schade</h4>
+<ul><li><strong>Iets kapot zonder schuldige</strong> (een bal tegen je bril bij gym): krijg je niet vergoed. {{kopje Aansprakelijkheid}}</li>
+<li><strong>Jij maakt iets van een ander kapot:</strong> dan ben jij of zijn je ouders aansprakelijk, niet school. {{kopje Aansprakelijkheid}}</li></ul>
+[[verz:3]]
+<h4>Schoolreizen</h4>
+<ul><li>Neem je zorgpas mee, en voor het buitenland een geldig paspoort of ID-kaart. Zonder ID mag je niet mee en betaal je de kosten. {{kopje Reisverzekering}}</li>
+<li>Ga je niet mee omdat je ziek bent, dan krijg je het geld niet terug. Een annuleringsverzekering is dus handig. {{kopje Annuleringsverzekering}}</li></ul>
+[[verz:2]]`},
+
+{id:'verlof', g:'school', t:'Vrij vragen', k:'Wanneer je wel en niet vrij krijgt van school.',
+ z:'verlof vrij vakantie bruiloft begrafenis verhuizen luxe verzuim leerplicht',
+ h:`<p class="kern">Eerder op vakantie of een dagje extra vrij mag niet. Alleen bij echt belangrijke gebeurtenissen krijg je vrij.</p>
+<h4>Hier krijg je géén vrij voor</h4>
+<ul><li>Eerder weg om de file te ontlopen {{kopje Luxe verzuim}}</li><li>Een goedkopere vakantie buiten het seizoen {{kopje Luxe verzuim}}</li><li>Een lang weekend {{kopje Luxe verzuim}}</li><li>Beurzen, braderieën en jeugdweekenden {{kopje Luxe verzuim}}</li></ul>
+<p>Doe je het toch, dan schakelt school de leerplichtambtenaar in. {{kopje Luxe verzuim}}</p>
+[[verlof:1]]
+<h4>Vakantie buiten de schoolvakanties</h4>
+<p>Alleen als een ouder door het werk helemaal niet in de schoolvakanties weg kan, met een verklaring van de werkgever. Eén keer per jaar, maximaal 10 dagen, niet in de eerste 2 weken van het schooljaar, en ongeveer 2 maanden van tevoren aanvragen. {{art. 13a}}</p>
+<div class="goed">Je ouders vragen verlof aan via het ouderportaal. De leerjaarcoördinator beslist. {{kopje Toestaan van verlof}}</div>
+[[verlof:1]]
+<h4>Hier kun je wél vrij voor krijgen</h4>
+<ul><li>Iets wat volgens de wet moet en echt niet na schooltijd kan {{art. 14 a}}</li>
+<li>Verhuizing: 1 dag {{art. 14 b}}</li><li>Bruiloft in de familie: 1 of 2 dagen {{art. 14 c}}</li><li>Ernstige ziekte in de familie: in overleg {{art. 14 d}}</li>
+<li>Overlijden: tot 4 dagen bij ouders of broer/zus, 1 dag bij verdere familie {{art. 14 e}}</li>
+<li>Jubileum van je ouders of opa en oma: 1 dag {{art. 14 f}}</li></ul>
+<p>Samen maximaal 10 dagen per schooljaar. Voor meer dan 10 dagen beslist de leerplichtambtenaar. {{art. 14}}</p>
+[[verlof:2]]`},
+
+{id:'toetsen', g:'les', t:'Toetsen en cijfers', k:'Hoeveel toetsen je mag krijgen en wanneer je cijfer er moet zijn.',
+ z:'toets so repetitie cijfer inhalen herkansen spieken fraude pta pto bezwaar inzage nakijken 1.1',
+ h:`<p class="kern">Er zijn duidelijke afspraken, en de leraar moet zich er ook aan houden.</p>
+<h4>Afspraken voor de leraar</h4>
+<ul><li>Een toets wordt minstens 1 week van tevoren opgegeven. {{art. 15 lid 2}}</li>
+<li>Een werkstuk minstens 1 maand van tevoren, met de inleverdatum in itslearning. {{art. 15 lid 4}}</li>
+<li>In een gewone lesweek krijg je maximaal 5 toetsen, en nooit meer dan 2 op één dag. Twee talen (zoals Engels en Frans) liefst niet op dezelfde dag. {{art. 15 lid 7}}</li>
+<li>Je weet van tevoren hoe zwaar het cijfer meetelt. {{art. 15 lid 1}}</li>
+<li>Je toets is binnen 5 schooldagen nagekeken. {{art. 15 lid 10}}</li>
+<li>Je cijfer staat binnen 10 schooldagen in SOM. {{art. 15 lid 11}}</li>
+<li>De leraar bespreekt de toets daarna met de klas. {{art. 15 lid 9}}</li>
+<li>Je mag je eigen gemaakte toets altijd bekijken, zodat je ziet wat er fout ging. Dat heet inzage. {{art. 15 lid 17}}</li>
+<li>Klas 1: tot de herfstvakantie geen cijfer lager dan een 4,0. {{art. 15 lid 8}}</li></ul>
+[[stat:7]]
+<h4>Wat telt als toets?</h4>
+<p>Het statuut noemt vier soorten: repetities, s.o.'s (schriftelijke overhoringen), mondelinge presentaties en verslagen. {{art. 15}}</p>
+<p>Bij de regel van 5 per week en 2 per dag staat niet of een s.o. even zwaar meetelt als een repetitie. Er staat alleen "toetsen", in een gewone lesweek, dus niet in de toetsweek. Weet je het niet zeker, vraag het dan aan je mentor. {{art. 15 lid 7}}</p>
+[[stat:7]]
+<h4>Toets gemist?</h4>
+<ul><li>Jij spreekt de eerstvolgende les met de docent af wanneer je hem inhaalt. {{art. 15 lid 16}}</li>
+<li>Inhalen gebeurt meestal op het centrale inhaaluur. {{art. 15 lid 13}}</li>
+<li>Tot dan staat er een 1.1 in je cijferlijst. Dat is een geheugensteuntje, geen echt cijfer. {{art. 15 lid 13}}</li></ul>
+[[stat:7]]
+<h4>Spieken en spijbelen</h4>
+<div class="letop">Bij spieken of andere fraude mag de docent 2 punten van je cijfer afhalen. {{art. 15 lid 14}} Spijbelen bij een toets kan een 1,0 opleveren. {{art. 15 lid 15}}</div>
+[[stat:7]]
+<h4>Niet eens met je cijfer?</h4>
+<p>Praat eerst met de docent. Kom je er samen niet uit, ga dan naar de afdelingsdirecteur. Die beslist. {{art. 15 lid 18}}</p>
+[[stat:8]]`},
+
+{id:'huiswerk', g:'les', t:'Huiswerk', k:'Wat jij moet doen en waar de leraar op let.',
+ z:'huiswerk werkstuk spreekbeurt',
+ h:`<p class="kern">Jij maakt je huiswerk. De leraren zorgen dat het niet te veel wordt.</p>
+<ul><li>Huiswerk maken is verplicht. {{art. 14 lid 1}}</li>
+<li>Leraren letten erop dat huiswerk, toetsen en werkstukken samen niet te zwaar worden. {{art. 14 lid 2}}</li>
+<li>Huiswerk wordt zo goed mogelijk verspreid over de week en het jaar. {{art. 14 lid 3}}</li>
+<li>Je hebt recht op het bespreken van huiswerk in de les. {{art. 14 lid 4}}</li>
+<li>Grote opdrachten, zoals een werkstuk of spreekbeurt, krijg je minstens 4 schoolweken van tevoren. {{art. 14 lid 5}}</li></ul>
+[[stat:7]]`},
+
+{id:'laptop', g:'online', t:'Schoollaptop en computers', k:'De ICT-leefregels en wat er gebeurt bij schade.',
+ z:'ict laptop chromebook device computer wachtwoord onedrive wifi kapot schade gamen leefregels',
+ h:`<p class="kern">Een laptop of computer van school is alleen voor schoolwerk, en jij bent verantwoordelijk zolang je bent ingelogd.</p>
+<h4>De 10 ICT-leefregels</h4>
+<ul><li>Gebruik een schoolapparaat alleen voor schoolwerk. {{regel 1}}</li>
+<li>Bewaar alleen schoolbestanden, in de OneDrive van school. {{regel 2}}</li>
+<li>Gebruik alleen de wifi van school. {{regel 3}}</li>
+<li>Sluit niks aan zonder toestemming van de docent. {{regel 4}}</li>
+<li>Log in met je eigen account, deel je wachtwoord met niemand en log uit als je klaar bent. {{regel 5}}</li>
+<li>Leen het apparaat niet uit aan een ander. {{regel 6}}</li>
+<li>Niet gamen of gokken, en sociale media alleen netjes gebruiken. {{regel 7}}</li>
+<li>Zoek, maak of deel niks kwetsends, en download niks illegaals. {{regel 8}}</li>
+<li>Ga er netjes mee om en repareer niks zelf. {{regel 9}}</li>
+<li>Is iets kapot? Meld het meteen bij de docent. {{regel 10}}</li></ul>
+[[poster:1]]
+<h4>Eerst checken, dan beginnen</h4>
+<p>School kan zien wie als laatste was ingelogd. Vinden ze schade, dan ben jij verantwoordelijk. Kijk dus vóór je begint of alles heel is, en meld schade meteen. {{§ 2.2}}</p>
+<div class="letop">Expres iets kapotgemaakt of heel slordig geweest? Dan betalen jij en je ouders de reparatie (soms honderden euro's) en wordt je schoolaccount geblokkeerd. {{§ 2.2}}</div>
+[[ict:6]]
+<h4>Wat echt niet mag</h4>
+<ul><li>Gemene, discriminerende, bedreigende of seksuele dingen zoeken, maken of delen. {{§ 2.2}}</li><li>Anderen pesten of bang maken. {{§ 2.2}}</li><li>Illegaal films, muziek of games downloaden. {{§ 2.2}}</li></ul>
+<p>Het gevolg kan zijn: een waarschuwing, schorsing, aangifte bij de politie of van school moeten. {{§ 2.2}}</p>
+[[ict:7]]`},
+
+{id:'ai', g:'online', t:'AI gebruiken, zoals ChatGPT', k:'Wat mag als je AI gebruikt voor schoolwerk.',
+ z:'ai chatgpt kunstmatige intelligentie copilot gemini',
+ h:`<p class="kern">AI mag een hulpmiddel zijn, zolang je het slim en veilig gebruikt.</p>
+<ul><li>Zet nooit persoonlijke gegevens van jezelf of anderen in een AI. {{§ 2.3}}</li>
+<li>Upload geen bestanden met privégegevens of geheime informatie. {{§ 2.3}}</li>
+<li>Gebruik AI alleen zoals je docent het bij die opdracht toestaat. {{§ 2.3}}</li></ul>
+<div class="goed">School werkt aan een groter AI-beleid. Nieuwe afspraken hoor je via de normale schoolkanalen. {{§ 2.3}}</div>
+[[ict:7]]`},
+
+{id:'social', g:'online', t:'Foto\'s, filmpjes en sociale media', k:'Wat je online mag zetten over school en anderen.',
+ z:'instagram tiktok snapchat whatsapp foto video filmen opnemen sociale media social pesten online meme',
+ h:`<p class="kern">Online gelden dezelfde regels als op school: wees respectvol en film of fotografeer niemand zonder toestemming.</p>
+<h4>Foto's en filmpjes</h4>
+<ul><li>Geen foto's, video's of geluidsopnames van leerlingen of leraren zonder dat ze het goed vinden. {{§ 2.1}}</li></ul>
+[[ict:5]]
+<h4>In de les en online</h4>
+<ul><li>In de les ben je niet op sociale media en neem je niks op, tenzij de docent het zegt. {{regel A1}}</li>
+<li>Online lessen opnemen en delen mag niet. {{regel A7}}</li>
+<li>Jij bent zelf verantwoordelijk voor wat je post. {{regel A3}}</li>
+<li>Ook als je het verwijdert, kan het ergens blijven bestaan. {{regel A4}}</li></ul>
+[[sm:7]]
+<ul><li>Een account met de naam of het logo van school mag alleen met toestemming van school. {{§ 2.4}}</li></ul>
+[[ict:9]]
+<h4>Wat echt fout is</h4>
+<div class="letop">Hacken, pesten, stalken, bedreigen, sexting en gemene memes verspreiden. {{regel A8}} Gevolg: je telefoon kan worden ingenomen, je moet berichten weghalen, je krijgt een waarschuwing, schorsing of moet van school. {{sanctie 6}} School kan ook naar de politie gaan. {{sanctie 7}}</div>
+[[sm:8]]`},
+
+{id:'privacy', g:'online', t:'Privacy: wat school van je weet', k:'Welke gegevens school bewaart en wat jij erover te zeggen hebt.',
+ z:'privacy avg gegevens google toestemming foto portaal phishing wifi',
+ h:`<p class="kern">School bewaart alleen gegevens die nodig zijn voor je onderwijs en je veiligheid.</p>
+<h4>Wat school van je weet</h4>
+<ul><li>Naam, adres en contactgegevens van jou en je ouders {{kopje Persoonsgegevens leerlingen}}</li><li>Klas, cijfers, rooster, afwezigheid en begeleiding {{kopje Persoonsgegevens leerlingen}}</li>
+<li>Inloggegevens voor schoolsystemen {{kopje Persoonsgegevens leerlingen}}</li><li>Soms gezondheidsinformatie, zoals dyslexie of een allergie, alleen als het nodig is {{kopje Persoonsgegevens leerlingen}}</li></ul>
+[[priv:2]]
+<h4>Foto's van jou</h4>
+<ul><li>School vraagt eerst toestemming voor foto's of video's op de website of sociale media. {{§ 2.1}}</li>
+<li>Onder de 16 regelen je ouders dit via het ouderportaal. Vanaf 16 doe je het zelf bij Mijn info, Toestemmingen privacy. {{§ 2.1}}</li></ul>
+[[ict:5]]
+<ul><li>Je kunt je toestemming altijd intrekken. Vanaf 12 jaar mag je dat ook zelf. {{kopje Toestemming}}</li></ul>
+[[priv:8]]
+<h4>Google</h4>
+<p>Er zijn landelijke afspraken zodat Google je gegevens niet voor reclame gebruikt. Log daarom altijd in met je schoolaccount, niet met een privéaccount. {{kopje Wat betekent dit voor jou}}</p>
+[[google:1]]
+<h4>Zelf veilig online</h4>
+<ul><li>Klik niet zomaar op links of bijlagen. {{§ 2.4}}</li><li>Gebruik je openbare wifi, log daarna uit en sluit je tabbladen. {{§ 2.4}}</li><li>Twijfel je of een website te vertrouwen is? Vraag het een docent. {{§ 2.4}}</li></ul>
+[[ict:8]]
+<p>Vragen over privacy? Mail het privacy-adres van school, dat staat in de privacyverklaring. Problemen met je account? Mail de ICT-helpdesk van school.</p>`},
+
+{id:'rechten', g:'rechten', t:'Jouw rechten als leerling', k:'Gelijke behandeling, informatie en inspraak.',
+ z:'rechten statuut discriminatie meningsuiting medezeggenschap lmr schoolkrant klacht overgang',
+ h:`<p class="kern">Het leerlingenstatuut zet op een rij wat jij van school mag verwachten, en wat school van jou verwacht.</p>
+<h4>Gelijk en eerlijk</h4>
+<ul><li><strong>Gelijke behandeling:</strong> discriminatie om geloof, afkomst, geaardheid of iets anders mag niet. {{art. 3}}</li>
+<li><strong>Informatie:</strong> belangrijke regels moeten op de website of het portaal staan. {{art. 4 lid 2}}</li></ul>
+[[stat:4]]
+<h4>Meepraten</h4>
+<ul><li><strong>Je mening:</strong> met toestemming mag je iets op het mededelingenbord hangen of een schoolkrant maken, zolang het niet kwetsend is. {{art. 7}}</li>
+<li><strong>Inspraak:</strong> er zitten leerlingen in de medezeggenschapsraad. {{art. 8}}</li></ul>
+[[stat:5]]
+<h4>Onderwijs en overgaan</h4>
+<ul><li><strong>Goed onderwijs:</strong> leraren doen hun best om goed uit te leggen. Gaat het echt niet goed, dan mag je dat bespreken met de afdelingsdirecteur. {{art. 13 lid 1 en 2}}</li>
+<li><strong>Overgaan:</strong> vóór 1 oktober staan de overgangsnormen online. De docentenvergadering beslist of je overgaat. {{art. 11}}</li>
+<li><strong>Advies:</strong> je hebt recht op advies over je vakkenkeuze en je schoolloopbaan. {{art. 13 lid 6}}</li></ul>
+[[stat:6]]
+<ul><li><strong>Voorstellen doen:</strong> je mag zelf voorstellen doen aan de schoolleiding. {{art. 19A lid 1}}</li></ul>
+[[stat:8]]
+<h4>Klachten</h4>
+<div class="goed">Heb je een klacht, kijk dan bij de klachtenregeling op de website. {{art. 24}} Bij ongewenste aanrakingen kun je altijd naar de vertrouwenspersoon. {{art. 9}}</div>
+[[stat:10]]`},
+
+{id:'straffen', g:'rechten', t:'Straffen en schorsing', k:'Wat school mag doen als je de regels breekt.',
+ z:'straf schorsen geschorst verwijderd van school sanctie schade',
+ h:`<p class="kern">Een straf moet eerlijk zijn: passend bij wat je deed, en het moet duidelijk zijn waarvoor. {{art. 21 lid 4 en 5}}</p>
+<h4>Straffen</h4>
+<ul><li>Leraren mogen in de les kleine maatregelen nemen. Dat is geen officiële straf. {{art. 21 lid 2}}</li>
+<li>Voor grotere dingen volgt een echte straf, volgens de regels in het boekje over hoe het op school werkt. {{art. 21 lid 1 en 3}}</li>
+<li>Lijfstraffen zijn nooit toegestaan. {{art. 21 lid 6}}</li></ul>
+[[stat:10]]
+<h4>Schorsing</h4>
+<ul><li>Maximaal 5 dagen, altijd met een reden. {{art. 22 lid 1}}</li>
+<li>Intern (op school, met werk) of extern (thuis). {{art. 22 lid 2}}</li>
+<li>Je ouders krijgen het op papier. {{art. 22 lid 3}} Bij meer dan 2 dagen hoort ook de leerplichtambtenaar het. {{art. 22 lid 4}}</li></ul>
+[[stat:10]]
+<h4>Van school gestuurd worden</h4>
+<ul><li>Pas nadat jij en je ouders eerst gehoord zijn. {{art. 23 lid 1}}</li>
+<li>Je krijgt het op papier, en je kunt binnen 4 weken bezwaar maken. {{art. 23 lid 4}}</li>
+<li>Ben je leerplichtig, dan mag school je pas uitschrijven als je op een andere school staat. {{art. 23 lid 6}}</li></ul>
+[[stat:10]]
+<h4>Schade</h4>
+<p>Maak je iets van school kapot, ook voor of na schooltijd, dan ben jij aansprakelijk en worden je ouders ingelicht. {{art. 20 lid 1 en 2}}</p>
+[[stat:9]]`},
+
+{id:'hulp', g:'hulp', t:'Hulp nodig of iets melden', k:'Bij wie je terechtkunt als er iets is.',
+ z:'hulp melden pesten gepest vertrouwenspersoon mentor onveilig anti-pest',
+ h:`<p class="kern">Je staat er niet alleen voor. Begin bij je mentor, of ga naar een vertrouwenspersoon.</p>
+<h4>Meld het meteen als</h4>
+<ul><li>je online of op school gepest of bedreigd wordt; {{§ 2.4}}</li>
+<li>er een foto of video van jou zonder toestemming rondgaat; {{§ 2.4}}</li>
+<li>je denkt dat je gegevens zijn gelekt; {{§ 2.4}}</li>
+<li>je een rare mail of verdachte website tegenkomt. {{§ 2.4}}</li></ul>
+[[ict:9]]
+<h4>Bij wie?</h4>
+<ul><li>Je mentor of een vertrouwenspersoon (Praktisch, Vertrouwenspersonen op het portaal) {{§ 2.4}} {{art. 9}}</li></ul>
+[[stat:6]]
+<ul><li>De anti-pestcoördinator, of de knop Help! Er wordt gepest op het leerlingportaal {{kopje Meldloket}}</li></ul>
+[[sm:4]]
+<ul><li>Voor ICT-problemen: de ICT-helpdesk van school</li></ul>
+<div class="goed">Gebeurt er iets ergs met iemand anders? Ook dan is melden de bedoeling. {{regel A9}}</div>
+[[sm:7]]`},
+
+{id:'disclaimer', g:'over', t:'Disclaimer', k:'Dit is geen officiële pagina van school.',
+ z:'disclaimer aansprakelijk officieel fout garantie auteursrecht bron',
+ h:`<p class="kern">Deze pagina is een onofficiële samenvatting, gemaakt door een leerling. School heeft hem niet gemaakt, gecontroleerd of goedgekeurd.</p>
+<h4>Geen rechten aan te ontlenen</h4>
+<ul><li>De tekst is een vereenvoudigde samenvatting. Er kan iets anders, korter of verouderd in staan.</li>
+<li>Alleen de originele documenten van school gelden. Bij twijfel of verschil geldt altijd de tekst in de pdf's op het leerlingportaal.</li>
+<li>Aan deze pagina kun je geen rechten ontlenen, bijvoorbeeld in een gesprek over een cijfer, verlof of straf.</li>
+<li>De maker is niet aansprakelijk voor schade of gevolgen door het gebruik van deze pagina.</li></ul>
+<h4>Bronnen en auteursrecht</h4>
+<ul><li>De regels komen uit de documenten in het leerlingportaal (Downloads, map Protocollen en regelingen), zoals die er stonden op 30 november 2026.</li>
+<li>De originele documenten zijn van school. Ze staan niet op deze pagina, er staan alleen links naar.</li>
+<li>De uitleg is in eigen woorden geschreven.</li></ul>
+<h4>Fout gezien?</h4>
+<p>Klopt er iets niet, of wil school dat iets wordt aangepast of dat de pagina offline gaat? Laat het de maker weten. Dan wordt het zo snel mogelijk aangepast of weggehaald.</p>`},
+
+{id:'privacy-pagina', g:'over', t:'Privacy en cookies', k:'Wat deze pagina wel en niet van je bijhoudt.',
+ z:'privacy cookies cookie tracking gegevens opslag google fonts avg',
+ h:`<p class="kern">Deze pagina verzamelt geen persoonsgegevens en plaatst zelf geen cookies.</p>
+<h4>Wat de pagina niet doet</h4>
+<ul><li>Geen formulieren, geen account en geen inloggen op deze pagina.</li>
+<li>Geen tracking, geen statistieken en geen advertenties.</li>
+<li>Geen gegevens van leerlingen of leraren. Er staan alleen algemene schoolregels op.</li></ul>
+<h4>Wat er in je eigen browser wordt bewaard</h4>
+<p>Je browser onthoudt twee keuzes: Wit of Zwart, en of je de melding hebt geaccepteerd of geweigerd. Dat staat in de lokale opslag van je eigen browser en wordt nergens naartoe gestuurd. Wis je de websitegegevens in je browser, dan is het weg en zie je de melding opnieuw.</p>
+<h4>Diensten van anderen</h4>
+<ul><li><strong>Lettertypes:</strong> alleen als je op Accepteren klikt, worden de letters geladen van Google Fonts. Daarbij ziet Google het IP-adres van je apparaat, en geldt het privacybeleid van Google. Klik je op Weigeren, dan wordt er niks bij Google opgehaald. Je kunt je keuze altijd veranderen via Cookie-instellingen onderaan de pagina.</li>
+<li><strong>Bestand:</strong> dit is een los bestand op je eigen apparaat. Het stuurt zelf niks naar internet, behalve het ophalen van de lettertypes als je op Accepteren klikt.</li>
+<li><strong>Links naar het leerlingportaal:</strong> als je een pdf-link opent, ga je naar de website van school. Daar geldt de privacyverklaring van school.</li></ul>`},
+
+{id:'voorwaarden', g:'over', t:'Gebruiksvoorwaarden', k:'Afspraken als je deze pagina gebruikt of deelt.',
+ z:'voorwaarden terms gebruiksvoorwaarden delen regels gebruik',
+ h:`<p class="kern">Door deze pagina te gebruiken ga je akkoord met deze afspraken.</p>
+<ul><li>De pagina is bedoeld als hulp om de schoolregels makkelijker te begrijpen. Gebruik hem alleen voor je eigen informatie.</li>
+<li>Doe niet alsof deze pagina van school komt. Zeg erbij dat het een onofficiële samenvatting is als je hem deelt.</li>
+<li>Je mag de link delen. Pas de tekst niet aan en deel hem niet als je eigen werk of als officieel document.</li>
+<li>Gebruik de pagina niet om iemand te pesten, belachelijk te maken of te beschadigen.</li>
+<li>De inhoud kan zonder aankondiging veranderen of offline gaan.</li>
+<li>Voor deze afspraken geldt Nederlands recht.</li></ul>
+<p>Laatst bijgewerkt: 30 november 2026.</p>`}
+];
+
+/* Opbouwen */
+const lijst = document.getElementById('lijst');
+GROEPEN.forEach(g=>{
+  const sec = document.createElement('section');
+  sec.className = 'group';
+  sec.setAttribute('aria-labelledby','g-'+g.id);
+  sec.innerHTML = `<h2 id="g-${g.id}">${g.t}<small>${g.s}</small></h2><div class="items"></div>`;
+  const box = sec.querySelector('.items');
+  ITEMS.filter(i=>i.g===g.id).forEach(it=>{
+    const el = document.createElement('article');
+    el.className='item'; el.id=it.id; el.dataset.z=(it.t+' '+it.k+' '+it.z).toLowerCase();
+    el.innerHTML = `<button class="head" aria-expanded="false" aria-controls="p-${it.id}">
+        <span><h3>${it.t}</h3><p>${it.k}</p></span><span class="pm" aria-hidden="true"></span></button>
+      <div class="panel" id="p-${it.id}" role="region" aria-label="${it.t}"><div><div class="inner">${bron(it.h)}</div></div></div>`;
+    el.querySelector('.head').addEventListener('click',()=>toggle(el));
+    box.appendChild(el);
+  });
+  lijst.appendChild(sec);
+});
+
+function toggle(el, force){
+  const open = force ?? !el.classList.contains('open');
+  el.classList.toggle('open', open);
+  el.querySelector('.head').setAttribute('aria-expanded', open);
+  el.querySelector('.panel').inert = !open;
+  if(open) history.replaceState(null,'','#'+el.id);
+}
+document.querySelectorAll('.panel').forEach(p=>p.inert=true);
+function openVanHash(){ const el=document.getElementById(location.hash.slice(1)); if(el&&el.classList.contains('item')){ toggle(el,true); setTimeout(()=>el.scrollIntoView({block:'start'}),300);} }
+if(location.hash) openVanHash();
+addEventListener('hashchange', openVanHash);
+document.querySelectorAll('.juridisch a, [data-lees]').forEach(a=>a.addEventListener('click',e=>{
+  const el=document.getElementById(a.getAttribute('href').slice(1)); if(!el) return;
+  e.preventDefault(); toggle(el,true); setTimeout(()=>el.scrollIntoView({block:'start'}),300);
+}));
+
+/* Zoeken */
+const leeg = document.getElementById('leeg');
+document.getElementById('zoek').addEventListener('input',e=>{
+  const q = e.target.value.toLowerCase().trim(); let n=0;
+  document.querySelectorAll('.item').forEach(it=>{ const hit=!q||it.dataset.z.includes(q); it.classList.toggle('hide',!hit); if(hit)n++; });
+  document.querySelectorAll('.group').forEach(g=>g.classList.toggle('hide',!g.querySelector('.item:not(.hide)')));
+  leeg.style.display = n? 'none':'block';
+  leeg.textContent = n? '' : `Niks gevonden voor "${e.target.value}". Probeer een ander woord, zoals toets, telefoon of vrij.`;
+});
+
+/* Wit of zwart: cirkel vanaf de knop */
+const root = document.documentElement;
+root.lang = 'nl';
+const lees = (k,d)=>{ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } };
+const bewaar = (k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+const rustig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function knoppen(theme){ document.querySelectorAll('#kleur button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.set===theme)); }
+function huidig(){
+  if(root.dataset.kleur) return root.dataset.kleur;
+  if(root.dataset.theme==='dark') return 'zwart';
+  if(root.dataset.theme==='light') return 'wit';
+  try{ return matchMedia('(prefers-color-scheme: dark)').matches ? 'zwart' : 'wit'; }catch(e){ return 'wit'; }
+}
+function zetKleur(theme){ root.dataset.kleur = theme; knoppen(theme); bewaar('regels-thema', theme); }
+const opgeslagen = lees('regels-thema', '');
+if(opgeslagen) root.dataset.kleur = opgeslagen;
+knoppen(huidig());
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>knoppen(huidig())); }catch(e){}
+new MutationObserver(()=>knoppen(huidig())).observe(root,{attributes:true,attributeFilter:['data-theme']});
+/* Melding bij openen: Google-lettertypes alleen na akkoord */
+const melding = document.getElementById('melding');
+function laadLetters(){
+  if(document.getElementById('gfonts')) return;
+  const l=document.createElement('link'); l.id='gfonts'; l.rel='stylesheet';
+  l.href='https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Public+Sans:wght@400;700&display=swap';
+  document.head.appendChild(l);
+}
+function verbergLetters(){ const l=document.getElementById('gfonts'); if(l) l.remove(); }
+function toonMelding(){ melding.hidden=false; document.body.classList.add('met-melding'); setTimeout(()=>document.getElementById('accepteer').focus({preventScroll:true}),50); }
+function sluitMelding(){ melding.hidden=true; document.body.classList.remove('met-melding'); }
+const pdfModus = /[?&]pdf\b/.test(location.search);
+const keuze = lees('regels-toestemming','');
+if(keuze==='ja' || pdfModus) laadLetters();
+if(!keuze && !pdfModus) toonMelding();
+if(pdfModus){ root.dataset.kleur='wit'; document.querySelectorAll('.item').forEach(el=>toggle(el,true)); history.replaceState(null,'',location.pathname+location.search); }
+document.getElementById('accepteer').addEventListener('click',()=>{ bewaar('regels-toestemming','ja'); laadLetters(); sluitMelding(); });
+document.getElementById('weiger').addEventListener('click',()=>{ bewaar('regels-toestemming','nee'); verbergLetters(); sluitMelding(); });
+document.getElementById('instellingen').addEventListener('click',toonMelding);
+
+document.querySelectorAll('#kleur button').forEach(b=>b.addEventListener('click',()=>{
+  const theme=b.dataset.set; if(theme===huidig()) return;
+  if(!document.startViewTransition || rustig){ zetKleur(theme); return; }
+  const r=b.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+  const end=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  document.startViewTransition(()=>zetKleur(theme)).ready.then(()=>{
+    root.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${end}px at ${x}px ${y}px)`]},
+      {duration:650,easing:'cubic-bezier(.22,.8,.2,1)',pseudoElement:'::view-transition-new(root)'});
+  });
+}));
+</script>
+
+</body>
+</html>
