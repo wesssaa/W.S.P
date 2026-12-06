@@ -1,5 +1,10 @@
 # C.R.H
 
+[![Nieuwste versie](https://img.shields.io/github/v/release/wesssaa/W.S.P?label=nieuwste%20versie&color=3ddc97)](https://github.com/wesssaa/W.S.P/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/wesssaa/W.S.P/total?label=downloads&color=4da3ff)](https://github.com/wesssaa/W.S.P/releases)
+[![Schoolregels uitgelegd](https://img.shields.io/badge/schoolregels-uitgelegd-ffd34d)](https://wesssaa.github.io/W.S.P/schoolregels.html)
+[![iPhone](https://img.shields.io/badge/iPhone-C.R.H%20voor%20iPhone-555555)](https://github.com/wesssaa/W.S.P-iPhone)
+
 **Je cijfers, rooster en huiswerk van school in één overzichtelijke app, en nieuwe cijfers open je als een pakje.**
 
 C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen schoolaccount; de app zet alles van het leerlingportaal en Zermelo in een rustig jasje, wit of zwart, met jouw eigen accentkleur.
