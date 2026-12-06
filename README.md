@@ -72,7 +72,7 @@ Zet bij Obtainium onder **Filter APKs by regular expression** (bij het toevoegen
 - Op de achtergrond kijkt de app in het portaal en Zermelo of er iets nieuw is: op wifi elk half uur, op 4G/5G elke 2,5 uur (alleen rooster en cijfers), een uur voor je eerste les, en 's nachts niet. Instelbaar bij Meer → Datagebruik.
 - Bij uitloggen blijven je geopende cijfers en reminders op je telefoon bewaard onder jouw account, zodat ze terugkomen als je weer inlogt.
 - De app kijkt op GitHub of er een update is; de download zelf doet Android (de downloadfunctie van je telefoon). GitHub krijgt alleen een gewoon verzoek, geen gegevens over jou. Na de update haalt de app alleen die ene download weer weg.
-- Loopt de app vast, dan zie je de technische foutmelding (app-versie, telefoonmodel en de fout zelf, geen cijfers of inlog). Die wordt niet vanzelf verstuurd; je kunt hem zelf kopiëren en naar de ontwikkelaar sturen.
+- Loopt de app vast, dan wordt de technische foutmelding (app-versie, telefoonmodel en de fout zelf, geen cijfers of inlog) de volgende keer dat je de app opent automatisch naar de ontwikkelaar gestuurd, via de meldingsdienst ntfy.sh.
 - Er zitten geen advertenties of trackers in.
 
 ## Let op
