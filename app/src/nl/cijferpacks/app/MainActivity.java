@@ -639,7 +639,7 @@ public class MainActivity extends Activity {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
         }
 
-        /* batterijbesparing: mag Ichthus+ op de achtergrond blijven werken (meldingen en reminders op tijd)? */
+        /* batterijbesparing: mag de app op de achtergrond blijven werken (meldingen en reminders op tijd)? */
         @JavascriptInterface
         public boolean batteryOk() {
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
@@ -655,7 +655,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        /* app-info van Ichthus+ (bij Xiaomi staat daar "Batterijbesparing" → "Geen beperkingen") */
+        /* app-info van de app (bij Xiaomi staat daar "Batterijbesparing" → "Geen beperkingen") */
         @JavascriptInterface
         public void openAppInfo() {
             try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
@@ -681,7 +681,7 @@ public class MainActivity extends Activity {
                 try {
                     /* 1. welke versie is de nieuwste: de doorverwijzing van github.com/.../releases/latest (geen limiet,
                           anders dan de GitHub-API die op school-wifi voor iedereen samen maar 60 keer per uur mag) */
-                    /* doorverwijzingen zelf volgen: na het hernoemen van het project (Ichthus-Plus -> W.S.P) stuurt GitHub
+                    /* doorverwijzingen zelf volgen: na het hernoemen van het project (de oude projectnaam -> W.S.P) stuurt GitHub
                        eerst door naar de nieuwe naam, en pas daarna naar de nieuwste versie */
                     String target = "https://github.com/" + Updater.REPO + "/releases/latest", loc = null;
                     for (int hop = 0; hop < 4; hop++) {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Ichthus+ preview</title>
+<title>C.R.H preview</title>
 <style>html, body { margin: 0; background: #000; }</style>
 </head>
 <body>
@@ -126,7 +126,7 @@
       appVersion: () => localStorage.getItem('demoVer') || '',
       installUpdate: () => { let p = 0; const t = setInterval(() => { p += 25; window.__cpUpd && window.__cpUpd(p >= 100 ? 'ready' : 'busy', Math.min(p, 100)); if (p >= 100) clearInterval(t); }, 200); },
       openDownloads: () => alert('Downloads openen (in de app opent Android hier Downloads)'), openUpdateChannel: () => alert('Instellingen van het kanaal Updates'), cleanupUpdate: () => localStorage.getItem('demoDlId') === '1',
-      fetchRelease: () => setTimeout(() => { const v = localStorage.getItem('demoLatest') || '0'; window.__cpRel(JSON.stringify({ tag_name: 'v' + v, body: '- Voorbeeld ' + v, assets: [{ name: 'Ichthus+.apk', size: 590000, browser_download_url: 'https://github.com/wesssaa/W.S.P/releases/download/v' + v + '/Ichthus%2B.apk' }] })); }, 300), batteryOk: () => !!window.__batOk, askBattery: () => { setTimeout(() => { window.__batOk = true; }, 1500); }, openAppInfo: () => {}, isXiaomi: () => true,
+      fetchRelease: () => setTimeout(() => { const v = localStorage.getItem('demoLatest') || '0'; window.__cpRel(JSON.stringify({ tag_name: 'v' + v, body: '- Voorbeeld ' + v, assets: [{ name: 'C.R.H-v' + v + '.apk', size: 590000, browser_download_url: 'https://github.com/wesssaa/W.S.P/releases/download/v' + v + '/C.R.H-v' + v + '.apk' }] })); }, 300), batteryOk: () => !!window.__batOk, askBattery: () => { setTimeout(() => { window.__batOk = true; }, 1500); }, openAppInfo: () => {}, isXiaomi: () => true,
       setZermelo: () => {}, setTheme: () => {}, vibrate: () => {}, open: () => {}, logout: () => {}, relogin: () => {}
     }
   };

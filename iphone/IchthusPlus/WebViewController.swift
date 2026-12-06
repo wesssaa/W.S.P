@@ -180,7 +180,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 try? await Checker.runAll(notify: false)
             }
         }
-        NSLog("Ichthus+ opstarttijd: %d ms tot de app klaar is", Int(Date().timeIntervalSince(AppDelegate.launched) * 1000))
+        NSLog("C.R.H opstarttijd: %d ms tot de app klaar is", Int(Date().timeIntervalSince(AppDelegate.launched) * 1000))
         // zacht overvloeien van het opstartscherm naar de app
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
             UIView.animate(withDuration: 0.22) { self.web.alpha = 1 }

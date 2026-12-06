@@ -4954,7 +4954,7 @@
     relPending = job;
     return job.p;
   };
-  /* de APK van een versie: C.R.H-v….apk; oudere versies hadden alleen Ichthus+.apk (die staat er soms nog naast voor oude apps) */
+  /* de APK van een versie: C.R.H-v….apk; oudere versies hadden een APK met de oude naam */
   const apkAsset = assets => (assets || []).find(a => /^C\.R\.H.*\.apk$/i.test(a.name)) || (assets || []).find(a => /\.apk$/i.test(a.name));
   async function fetchRelease() {
     const j = await releaseJson(), asset = IOS ? (j.assets || []).find(a => /\.ipa$/i.test(a.name)) : apkAsset(j.assets);

@@ -1,7 +1,7 @@
-# Zet een nieuwe versie van Ichthus+ op GitHub, zodat Obtainium hem oppikt.
+# Zet een nieuwe versie van C.R.H op GitHub, zodat Obtainium hem oppikt.
 # Gebruik:  .\release.ps1 -Notes "Wat er nieuw is"        (bouwt en brengt de versie uit die in AndroidManifest.xml staat)
 #           .\release.ps1 -Bump -Notes "..."               (eerst het versienummer ophogen: 2.1.1 -> 2.1.2, 2.6.9 -> 2.7.0, 2.9.9 -> 3.0.0)
-#           .\release.ps1 -NoBuild                         (de Ichthus+.apk die er al ligt uitbrengen)
+#           .\release.ps1 -NoBuild                         (de C.R.H.apk die er al ligt uitbrengen)
 #           .\release.ps1 -Bump -Canary -Notes "..."       (canary: 2.6.0 -> 2.6.1-canary.1, daarna -canary.2; pre-release, alleen voor wie
 #                                                           in de ontwikkelaarsopties "Canary-updates" aan heeft)
 #           .\release.ps1 -Bump -Notes "..."  na een canary (maakt er de normale versie van: 2.6.1-canary.2 -> 2.6.1, voor iedereen)
@@ -12,7 +12,6 @@ param(
   [switch]$Bump,
   [switch]$NoBuild,
   [Alias('Canary')][switch]$Beta,
-  # een + mag niet in een GitHub-naam; bovenaan de pagina staat wel "Ichthus+" (uit README.md)
   [string]$Repo = 'W.S.P'
 )
 $Description = 'C.R.H — je cijfers, rooster en huiswerk van school in één app, met cijfers unboxen. Onofficieel, Android.'
@@ -60,8 +59,8 @@ if ($Beta -and -not $isBeta) { throw "Versie $name is geen canary. Gebruik -Cana
 if (-not $Beta -and $isBeta) { throw "Versie $name is een canary. Gebruik -Canary, of -Bump om er een normale versie van te maken." }
 
 if (-not $NoBuild) { & "$root\app\build.ps1" }
-$apk = "$root\Ichthus+.apk"
-if (-not (Test-Path $apk)) { throw 'Ichthus+.apk niet gevonden' }
+$apk = "$root\C.R.H.apk"
+if (-not (Test-Path $apk)) { throw 'C.R.H.apk niet gevonden' }
 
 $login = (& $gh api user --jq .login).Trim()
 $full = "$login/$Repo"
@@ -100,7 +99,6 @@ $extra = @()
 if ($isBeta) { $extra = @('--prerelease') } else { $extra = @('--latest') }
 # de APK heet op GitHub C.R.H-v<versie>.apk (de app rekent op precies deze naam: C.R.H-<tag>.apk);
 # op de releasepagina staat hij als "C.R.H (v<versie>).apk".
-# Sinds 2.8.1 niet meer ook als Ichthus+.apk erbij: alleen apps van voor 2.7.9 hadden die naam nodig
 $named = Join-Path $env:TEMP "C.R.H-$tag.apk"
 Copy-Item $apk $named -Force
 $files = @("$named#C.R.H ($tag).apk")

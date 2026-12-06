@@ -1,4 +1,4 @@
-# Bouwt Ichthus+.apk zonder Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner
+# Bouwt C.R.H.apk zonder Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner
 # -AppJs pad: een ander app.js meebouwen (om te testen), in plaats van assets\app.js
 # -Version 2.7.8 -Code 80: het versienummer zetten (anders dat uit AndroidManifest.xml)
 param([string]$AppJs = '', [string]$Version = '', [int]$Code = 0)
@@ -76,8 +76,8 @@ $pw = "$root\keystore-pass.txt"
 foreach ($f in $ks, $ks2, $lineage, $pw) { if (-not (Test-Path $f)) { throw "Sleutelbestand ontbreekt: $f (haal hem uit je reservekopie)" } }
 & "$bt\apksigner.bat" sign --ks $ks --ks-pass "file:$pw" --key-pass "file:$pw" `
   --next-signer --ks $ks2 --ks-pass "file:$pw" --key-pass "file:$pw" `
-  --lineage $lineage --rotation-min-sdk-version 28 --out "$root\..\Ichthus+.apk" "$out\aligned.apk"
+  --lineage $lineage --rotation-min-sdk-version 28 --out "$root\..\C.R.H.apk" "$out\aligned.apk"
 if ($LASTEXITCODE) { throw 'apksigner mislukt' }
-& "$bt\apksigner.bat" verify "$root\..\Ichthus+.apk"
+& "$bt\apksigner.bat" verify "$root\..\C.R.H.apk"
 if ($LASTEXITCODE) { throw 'verify mislukt' }
-"OK: " + (Get-Item "$root\..\Ichthus+.apk").Length + " bytes"
+"OK: " + (Get-Item "$root\..\C.R.H.apk").Length + " bytes"

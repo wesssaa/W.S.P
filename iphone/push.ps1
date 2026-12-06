@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path $PSScriptRoot).Path
 $gh = 'gh'
-$tmp = Join-Path ([IO.Path]::GetTempPath()) 'ichthus-push.json'
+$tmp = Join-Path ([IO.Path]::GetTempPath()) 'crh-push.json'
 
 function Api($method, $path, $body) {
   if ($body) {
