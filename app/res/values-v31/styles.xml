@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: het systeem-opstartscherm (icoon op een vlak) in dezelfde kleur als het thema -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_light</item>
+        <item name="android:statusBarColor">@color/splash_bg_light</item>
+        <item name="android:navigationBarColor">@color/splash_bg_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#FFD34D</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_light</item>
+        <!-- de C.R.H-logo (een eigen plaatje, zodat Android niet een oud bewaard icoon laat zien) -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_crh_licht</item>
+    </style>
+    <style name="AppTheme.Dark">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">@color/splash_bg</item>
+        <item name="android:navigationBarColor">@color/splash_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_crh_donker</item>
+    </style>
+</resources>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>C.R.H logo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=block">
+<style>body { background: #777; color: #fff; font: 14px system-ui; padding: 16px; } canvas { width: 200px; height: 200px; margin: 6px; background: repeating-conic-gradient(#999 0 25%, #bbb 0 50%) 0 0 / 20px 20px; }</style>
+</head>
+<body>
+<p>Het C.R.H-logo (Cijfers, Rooster, Huiswerk): alleen de ronde letters, doorzichtig, in vier kleuren. Wordt opgeslagen in app/art als
+crh-letters-&lt;kleur&gt;.png (1024x1024, de letters precies in het midden, 100% breed); daar maakt make-icons.ps1 alle iconen van.</p>
+<div id="out"></div>
+<script>
+/* wit (op zwart), zwart (op wit), goud (op zwart) en donkerder goud (op wit, anders slecht leesbaar) */
+const COLORS = { wit: '#FFFFFF', zwart: '#0B0B0D', goud: '#F2A300', gouddonker: '#E09600' };
+async function draw() {
+  await document.fonts.load('700 200px Fredoka');
+  const S = 1024;
+  let done = 0;
+  for (const [name, color] of Object.entries(COLORS)) {
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const x = c.getContext('2d');
+    /* zo groot dat C.R.H precies de hele breedte vult; make-icons.ps1 maakt het daarna kleiner */
+    let size = 300;
+    x.font = `700 ${size}px Fredoka`;
+    size *= S / x.measureText('C.R.H').width * 0.98;
+    x.font = `700 ${size}px Fredoka`;
+    const m = x.measureText('C.R.H');
+    x.fillStyle = color;
+    x.textAlign = 'center';
+    x.fillText('C.R.H', S / 2, S / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    document.getElementById('out').appendChild(c);
+    const res = await fetch(`/save?f=crh-letters-${name}.png`, { method: 'POST', body: await new Promise(r => c.toBlob(r, 'image/png')) });
+    if (res.ok) done++;
+  }
+  document.title = done === 4 ? 'klaar' : 'fout';
+}
+draw();
+</script>
+</body>
+</html>

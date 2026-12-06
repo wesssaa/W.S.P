@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C.R.H geluiden kiezen</title>
+<style>
+  :root { --bg: #f2f2f5; --card: #fff; --fg: #17160f; --muted: #6b6860; --accent: #ffd34d; --line: #e7e3da; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --card: #15140f; --fg: #f4f1ea; --muted: #a39f95; --line: #2a2822; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 18px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 22px 0 8px; }
+  p { margin: 0 0 10px; color: var(--muted); }
+  .grid { display: grid; gap: 10px; }
+  button { appearance: none; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--card); color: inherit; border-radius: 14px; padding: 12px 14px; font: inherit; cursor: pointer; display: grid; gap: 2px; }
+  button b { font-size: 16px; }
+  button small { color: var(--muted); }
+  button.now { border-style: dashed; }
+  button:active { transform: scale(.98); }
+  .k { display: inline-block; min-width: 22px; padding: 1px 7px; margin-right: 6px; border-radius: 99px; background: var(--accent); color: #000; font-weight: 800; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+  <h1>Geluiden kiezen</h1>
+  <p>Tik om te luisteren (zet je volume aan). Alle geluiden worden door de app zelf gemaakt, er is niets van internet nodig.</p>
+
+  <h2>Geluid bij 5,5 of hoger</h2>
+  <p>Eén geluid voor elke voldoende (ook voor een topcijfer). Met <b>Samen met draaien</b> hoor je het na de druppel-tikjes, zoals in de app.</p>
+  <div class="grid">
+    <button class="now" data-v="huidig"><b>Nu in de app</b><small>Vier tonen omhoog (ter vergelijking)</small></button>
+    <button data-v="snaar"><b><span class="k">J</span>Gitaarsnaar</b><small>Twee getokkelde snaren omhoog, warm en kort</small></button>
+    <button data-v="doosje"><b><span class="k">K</span>Muziekdoosje</b><small>Drie fijne, hoge plinkjes, zoals een speeldoosje</small></button>
+    <button data-v="boing"><b><span class="k">L</span>Boing</b><small>Een verend "boing", grappig</small></button>
+    <button data-v="fluit"><b><span class="k">M</span>Fluitje omhoog</b><small>Een kort fluitje dat omhoog glijdt</small></button>
+    <button data-v="steel"><b><span class="k">N</span>Steeldrum</b><small>Twee tropische trommeltonen</small></button>
+    <button data-v="glas"><b><span class="k">O</span>Glas</b><small>Eén heldere "ting", zoals proosten met een glas</small></button>
+  </div>
+
+  <h2>Samen met draaien</h2>
+  <p>Eerst de druppel-tikjes (die je koos), dan het geluid.</p>
+  <div class="grid">
+    <button data-s="snaar"><b><span class="k">J</span>Draaien + gitaarsnaar</b></button>
+    <button data-s="doosje"><b><span class="k">K</span>Draaien + muziekdoosje</b></button>
+    <button data-s="boing"><b><span class="k">L</span>Draaien + boing</b></button>
+    <button data-s="fluit"><b><span class="k">M</span>Draaien + fluitje</b></button>
+    <button data-s="steel"><b><span class="k">N</span>Draaien + steeldrum</b></button>
+    <button data-s="glas"><b><span class="k">O</span>Draaien + glas</b></button>
+  </div>
+
+<script>
+let ctx = null;
+const ac = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
+const out = c => { if (!out.g) { out.g = c.createGain(); out.g.gain.value = .8; out.g.connect(c.destination); } return out.g; };
+/* toon met omhullende */
+function tone(c, { f, t = 0, dur = .3, vol = .15, type = 'sine', f2, attack = .005, filter }) {
+  const o = c.createOscillator(), g = c.createGain(), s = c.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + dur);
+  let n = o; if (filter) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = filter; o.connect(fl); n = fl; }
+  g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + attack); g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+  n.connect(g).connect(out(c)); o.start(s); o.stop(s + dur + .05);
+}
+/* korte ruisplof, gefilterd */
+function burst(c, { t = 0, dur = .03, vol = .3, type = 'bandpass', f = 2000, q = 4 }) {
+  const len = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, len, c.sampleRate), x = b.getChannelData(0);
+  for (let i = 0; i < len; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(), st = c.currentTime + t;
+  s.buffer = b; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = vol;
+  s.connect(fl).connect(g).connect(out(c)); s.start(st);
+}
+/* marimba-slag: grondtoon plus een snel wegstervende boventoon */
+const mallet = (c, f, t, vol = .2) => { tone(c, { f, t, dur: .55, vol }); tone(c, { f: f * 4, t, dur: .08, vol: vol * .35 }); };
+/* belletje/munt: grondtoon plus niet-harmonische boventonen */
+const bell = (c, f, t, vol = .12, dur = .5) => { tone(c, { f, t, dur, vol }); tone(c, { f: f * 2.76, t, dur: dur * .5, vol: vol * .4 }); tone(c, { f: f * 5.4, t, dur: dur * .25, vol: vol * .2 }); };
+const brass = (c, f, t, dur, vol = .1) => { tone(c, { f, t, dur, vol, type: 'sawtooth', filter: 1800, attack: .03 }); tone(c, { f: f * 1.005, t, dur, vol: vol * .6, type: 'sawtooth', filter: 1400, attack: .03 }); };
+const sparkle = (c, t, n, spread) => { for (let i = 0; i < n; i++) tone(c, { f: 2000 + Math.random() * 2500, t: t + Math.random() * spread, dur: .12, vol: .035 }); };
+
+/* xylofoon: korte heldere toon met houten "klik" */
+const xylo = (c, f, t, vol = .2) => { tone(c, { f, t, dur: .22, vol }); tone(c, { f: f * 3, t, dur: .05, vol: vol * .4 }); burst(c, { t, dur: .01, vol: .12, f: f * 2, q: 8 }); };
+/* kalimba: getokkelde metalen tong (zachte aanzet, boventoon die snel wegsterft) */
+const kalimba = (c, f, t, vol = .16) => { tone(c, { f, t, dur: .9, vol, attack: .004 }); tone(c, { f: f * 5.1, t, dur: .12, vol: vol * .25 }); tone(c, { f: f * 2, t, dur: .3, vol: vol * .2 }); };
+const WIN = {
+  huidig: c => [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(c, { f, t: k * .11, dur: .45, vol: .17, type: 'triangle' })),
+  snaar: c => { pluck(c, 196, 0, .5); pluck(c, 293.66, .13, .5); pluck(c, 392, .13, .35); },
+  doosje: c => { [1568, 2093, 2637].forEach((f, k) => { tone(c, { f, t: k * .16, dur: .7, vol: .07, attack: .002 }); tone(c, { f: f * 1.004, t: k * .16, dur: .5, vol: .03 }); }); },
+  boing: c => { const o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(), s = c.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(180, s); o.frequency.exponentialRampToValueAtTime(420, s + .45);
+    l.frequency.value = 14; lg.gain.setValueAtTime(70, s); lg.gain.exponentialRampToValueAtTime(2, s + .45); l.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(.25, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + .5);
+    o.connect(g).connect(out(c)); o.start(s); l.start(s); o.stop(s + .55); l.stop(s + .55); },
+  fluit: c => { tone(c, { f: 700, f2: 1900, dur: .28, vol: .1, attack: .02 }); tone(c, { f: 1900, t: .27, dur: .18, vol: .08 }); },
+  steel: c => { steel(c, 587, 0); steel(c, 880, .14); },
+  glas: c => { [2637, 2637 * 2.32, 2637 * 4.25].forEach((f, k) => tone(c, { f, dur: [1.2, .6, .3][k], vol: [.09, .035, .02][k], attack: .002 })); burst(c, { dur: .01, vol: .1, type: 'highpass', f: 6000, q: .7 }); }
+};
+/* getokkelde snaar (Karplus-Strong): een stukje ruis dat steeds zachter en ronder wordt */
+function pluck(c, f, t, vol) {
+  const sr = c.sampleRate, n = Math.round(sr / f), len = Math.floor(sr * 1.4), b = c.createBuffer(1, len, sr), x = b.getChannelData(0), buf = new Float32Array(n);
+  for (let i = 0; i < n; i++) buf[i] = Math.random() * 2 - 1;
+  for (let i = 0, p = 0; i < len; i++) { const v = buf[p], nx = buf[(p + 1) % n]; x[i] = v; buf[p] = .996 * .5 * (v + nx); p = (p + 1) % n; }
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = vol * .5; s.connect(g).connect(out(c)); s.start(c.currentTime + t);
+}
+/* steeldrum: toon met niet-harmonische boventonen die snel wegsterven */
+const steel = (c, f, t) => { tone(c, { f, t, dur: .7, vol: .14, attack: .004 }); tone(c, { f: f * 2, t, dur: .35, vol: .07 }); tone(c, { f: f * 2.98, t, dur: .2, vol: .04 }); tone(c, { f: f * 4.1, t, dur: .12, vol: .03 }); };
+const GOLD = {
+  munt: c => { bell(c, 988, 0); bell(c, 1175, .08); bell(c, 1319, .16); bell(c, 1976, .26, .12, .9); },
+  marimba: c => { [392, 494, 587, 784, 988].forEach((f, k) => mallet(c, f, k * .07)); mallet(c, 1568, .42, .14); },
+  fanfare: c => { brass(c, 392, 0, .11); brass(c, 392, .13, .11); brass(c, 392, .26, .11); brass(c, 523.25, .4, .8, .12); brass(c, 659.25, .4, .8, .06); },
+  pop: c => { [0, .16].forEach(t => { tone(c, { f: 260, f2: 900, t, dur: .09, vol: .2 }); burst(c, { t, dur: .05, vol: .14, f: 1200, q: 1 }); }); sparkle(c, .2, 18, .9); }
+};
+const TICK = {
+  huidig: (c, t) => tone(c, { f: 1200, t, dur: .04, vol: .04, type: 'square' }),
+  hout: (c, t) => { burst(c, { t, dur: .025, vol: .5, f: 1700, q: 6 }); tone(c, { f: 900, t, dur: .03, vol: .05 }); },
+  rad: (c, t) => { burst(c, { t, dur: .018, vol: .35, type: 'highpass', f: 2500, q: .7 }); tone(c, { f: 380, t, dur: .025, vol: .06 }); },
+  druppel: (c, t) => tone(c, { f: 900, f2: 420, t, dur: .05, vol: .09 }),
+  klok: (c, t) => { tone(c, { f: 3200, t, dur: .02, vol: .04 }); burst(c, { t, dur: .012, vol: .2, f: 5000, q: 3 }); }
+};
+/* het draaien naspelen: 44 tikjes, eerst snel en dan steeds langzamer (zoals de animatie in de app) */
+function spin(kind) {
+  const c = ac(), N = 44, DUR = 3.8;
+  const ease = x => 1 - Math.pow(1 - x, 3.2);
+  const inv = y => { let lo = 0, hi = 1; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (ease(m) < y) lo = m; else hi = m; } return lo; };
+  for (let i = 1; i < N; i++) TICK[kind](c, inv(i / N) * DUR);
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => WIN[b.dataset.v](ac()));
+/* eerst het draaien met druppel-tikjes (3,8 s), dan het geluid */
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { spin('druppel'); setTimeout(() => WIN[b.dataset.s](ac()), 4000); });
+</script>
+</body>
+</html>

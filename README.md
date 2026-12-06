@@ -75,6 +75,19 @@ Zet bij Obtainium onder **Filter APKs by regular expression** (bij het toevoegen
 - Loopt de app vast, dan wordt de technische foutmelding (app-versie, telefoonmodel en de fout zelf, geen cijfers of inlog) de volgende keer dat je de app opent automatisch naar de ontwikkelaar gestuurd, via de meldingsdienst ntfy.sh.
 - Er zitten geen advertenties of trackers in.
 
+## Broncode en licentie
+
+Alle code van C.R.H staat in deze repository: de Android-app in [`app`](app), de iPhone-app in [`iphone`](iphone) (ook los in [C.R.H voor iPhone](https://github.com/wesssaa/W.S.P-iPhone)) en een voorbeeld met nepgegevens in [`preview`](preview).
+
+De code valt onder de [GNU GPL versie 3](LICENSE). Je mag hem bekijken, kopiëren, aanpassen en zelf verder verspreiden. Deel je een aangepaste versie, dan moet die ook onder de GPL 3 vallen, met de broncode erbij.
+
+Niet onder de GPL vallen:
+- de lettertypes in `app/assets/fonts` (SIL Open Font License, zie het LICENSE-bestand daar),
+- de naam en het logo van Zermelo en de naam van school (die zijn van hun eigenaren),
+- het geluidje `bo-womp.mp3`.
+
+De sleutels waarmee de app getekend wordt, staan hier niet in. Een aangepaste versie kan dus nooit als update over C.R.H heen worden geïnstalleerd.
+
 ## Let op
 
 C.R.H is een persoonlijk project van een leerling, gemaakt met behulp van Claude (een AI van Anthropic). De app is niet gemaakt door of namens je school of Zermelo, en zij zijn er niet verantwoordelijk voor. De gegevens komen uit het leerlingportaal en Zermelo; twijfel je ergens over, kijk dan in het portaal zelf.

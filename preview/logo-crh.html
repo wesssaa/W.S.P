@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>C.R.H logo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=block">
+<style>
+  body { background: #e9e7e2; color: #222; font: 14px system-ui; padding: 16px; margin: 0; }
+  h2 { margin: 18px 0 6px; font-size: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; font-size: 12px; color: #555; }
+  canvas { width: 120px; height: 120px; display: block; }
+  .phone { background: #1c1c1e; border-radius: 18px; padding: 14px; display: flex; gap: 18px; }
+  .phone figure { color: #ddd; }
+  .phone canvas { width: 64px; height: 64px; }
+</style>
+</head>
+<body>
+<p>Voorbeeld: hetzelfde logo als W.S.P (Fredoka, ronde letters), maar met <b>C.R.H</b>, van <b>C</b>ijfers, <b>R</b>ooster en <b>H</b>uiswerk. Alleen een voorbeeld, er wordt niks opgeslagen.</p>
+
+<h2>C.R.H, de vier app-iconen</h2>
+<div class="row" id="crh"></div>
+
+<h2>Ter vergelijking: W.S.P nu</h2>
+<div class="row" id="wsp"></div>
+
+<h2>Op een startscherm</h2>
+<div class="phone" id="home"></div>
+
+<script>
+/* dezelfde kleuren en maten als make-icons.ps1: letters 62% breed, iOS-hoeken 22,5% */
+const BLACK = '#0B0B0D', WHITE = '#FFFFFF';
+const ICONS = [
+  ['Zwart (standaard)', BLACK, '#FFFFFF'],
+  ['Wit', WHITE, '#0B0B0D'],
+  ['Goud op zwart', BLACK, '#F2A300'],
+  ['Goud op wit', WHITE, '#E09600'],
+];
+
+function icon(text, bg, fg, px) {
+  const c = document.createElement('canvas');
+  c.width = c.height = px;
+  const x = c.getContext('2d');
+  const r = px * 0.225;
+  x.beginPath(); x.roundRect(0, 0, px, px, r); x.fillStyle = bg; x.fill();
+  let size = 100;
+  x.font = `700 ${size}px Fredoka`;
+  size *= px * 0.62 / x.measureText(text).width;
+  x.font = `700 ${size}px Fredoka`;
+  const m = x.measureText(text);
+  x.fillStyle = fg; x.textAlign = 'center';
+  x.fillText(text, px / 2, px / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  return c;
+}
+
+function fig(canvas, label) {
+  const f = document.createElement('figure');
+  f.appendChild(canvas);
+  f.appendChild(Object.assign(document.createElement('figcaption'), { textContent: label }));
+  return f;
+}
+
+document.fonts.load('700 100px Fredoka').then(() => {
+  for (const [label, bg, fg] of ICONS) {
+    document.getElementById('crh').appendChild(fig(icon('C.R.H', bg, fg, 360), label));
+    document.getElementById('wsp').appendChild(fig(icon('W.S.P', bg, fg, 360), label));
+  }
+  const home = document.getElementById('home');
+  home.appendChild(fig(icon('C.R.H', BLACK, '#FFFFFF', 192), 'C.R.H'));
+  home.appendChild(fig(icon('C.R.H', BLACK, '#F2A300', 192), 'C.R.H'));
+  home.appendChild(fig(icon('W.S.P', BLACK, '#FFFFFF', 192), 'W.S.P'));
+  document.title = 'klaar';
+});
+</script>
+</body>
+</html>

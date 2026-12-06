@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- wit thema (standaard): licht opstartscherm met de W.S.P-munt -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_light</item>
+        <item name="android:statusBarColor">@color/splash_bg_light</item>
+        <item name="android:navigationBarColor">@color/splash_bg_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#FFD34D</item>
+    </style>
+    <!-- zwart thema: donker opstartscherm met de W.S.P-munt (gekozen bij het starten, zodat er niks wit flitst) -->
+    <style name="AppTheme.Dark">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">@color/splash_bg</item>
+        <item name="android:navigationBarColor">@color/splash_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

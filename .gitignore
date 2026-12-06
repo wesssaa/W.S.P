@@ -1,0 +1,34 @@
+# Alleen wat hieronder met ! staat, komt op GitHub. Al het andere (oude APK's, testbestanden, Music Edition) niet.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/release.ps1
+!/schoolregels.html
+!/app/
+!/iphone/
+!/preview/
+
+# NOOIT op GitHub: de sleutels waarmee de app getekend wordt, en het wachtwoord ervan.
+# Zonder deze bestanden kan niemand een update maken die over C.R.H heen installeert.
+*.keystore
+*.jks
+/app/wsp-lineage.bin
+/app/keystore-pass.txt
+# geheim ntfy-onderwerp voor foutmeldingen
+/app/crash-topic.txt
+
+# gebouwde bestanden
+/app/build/
+*.apk
+*.idsig
+*.ipa
+
+# het logo van school (is van school, niet van dit project)
+/app/art/logo-ichthus.*
+
+# Music Edition-test (hoort niet bij C.R.H)
+/preview/metrolist.html
+
+# eigen git van de iPhone-map (die heeft een eigen repository)
+/iphone/.git/

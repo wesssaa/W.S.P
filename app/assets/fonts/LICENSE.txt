@@ -1,0 +1,5 @@
+Lettertypes in deze map (alleen het Latijnse deel, van Google Fonts):
+- Bricolage Grotesque - Copyright The Bricolage Grotesque Project Authors
+- Figtree - Copyright The Figtree Project Authors
+- JetBrains Mono - Copyright The JetBrains Mono Project Authors
+Allemaal onder de SIL Open Font License 1.1: https://openfontlicense.org
