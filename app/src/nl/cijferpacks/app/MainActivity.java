@@ -963,8 +963,8 @@ public class MainActivity extends Activity {
 
     /**
      * Zermelo openen zoals de link op het portaal doet (https://ichthus.zportal.nl/). Je logt in met je schoolaccount
-     * en kiest eventueel "ingelogd blijven"; daarna zet de Zermelo-webapp zijn toegangssleutel in localStorage.
-     * Die lezen we elke seconde uit en dan sluit het venster vanzelf.
+     * ("ingelogd blijven" zetten we zelf aan); daarna zet de Zermelo-webapp zijn toegangssleutel in localStorage.
+     * Die lezen we elke 250 ms uit en dan sluit het venster vanzelf.
      * silent: zonder venster (om een verlopen login stil te vernieuwen); lukt dat niet binnen 25 s, dan stoppen we.
      */
     void startZermeloSso(String url, boolean silent) {
@@ -978,13 +978,33 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(zw, true);
-        final boolean[] handled = { false };
+        final boolean[] handled = { false }, away = { false };
         final String[] prev = { null };
         zw.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 String scheme = req.getUrl().getScheme();
                 return !("http".equals(scheme) || "https".equals(scheme));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String u, android.graphics.Bitmap icon) {
+                Uri p = Uri.parse(u);
+                String h = p.getHost();
+                if (h == null || !h.endsWith(".zportal.nl")) { away[0] = true; return; }
+                rememberZermelo(view);
+                /* terug van het inloggen bij school (Microsoft): Zermelo zelf hoef je niet te zien, de app neemt het over
+                   zodra de sleutel er is. Lukt dat niet binnen 15 s, dan toch weer laten zien (met eventuele foutmelding) */
+                if (!silent && (away[0] || p.getQueryParameter("code") != null)) {
+                    view.setAlpha(0f);
+                    view.postDelayed(() -> { if (!handled[0] && zermeloWeb == view) view.setAlpha(1f); }, 15000);
+                }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String u) {
+                String h = u == null ? null : Uri.parse(u).getHost();
+                if (h != null && h.endsWith(".zportal.nl")) rememberZermelo(view);
             }
 
             /* stopt de WebView-renderer terwijl dit inlogvenster open is: alleen dit venster sluiten, niet de hele app */
@@ -994,6 +1014,8 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        final int[] empty = { 0 }; // hoe vaak achter elkaar we al in Zermelo zijn zonder sleutel
+        final boolean[] retried = { false };
         Runnable poll = new Runnable() {
             @Override
             public void run() {
@@ -1003,7 +1025,13 @@ public class MainActivity extends Activity {
                 if (host != null && host.endsWith(".zportal.nl") && Uri.parse(u).getPath() != null && Uri.parse(u).getPath().startsWith("/app")) {
                     zw.evaluateJavascript(ZM_TOKEN_JS, res -> {
                         String token = res == null ? "" : res.replace("\"", "").trim();
-                        if (handled[0] || zermeloWeb != zw || !token.matches("[A-Za-z0-9._-]{10,}")) return;
+                        if (handled[0] || zermeloWeb != zw) return;
+                        if (!token.matches("[A-Za-z0-9._-]{10,}")) {
+                            /* 4 s in Zermelo en nog geen sleutel: dan was "ingelogd blijven" te laat aangezet. Eén keer
+                               opnieuw beginnen (gaat snel, je bent al ingelogd bij school); nu bewaart Zermelo hem wel */
+                            if (++empty[0] >= 16 && !retried[0] && away[0]) { retried[0] = true; rememberZermelo(zw); zw.loadUrl(url); }
+                            return;
+                        }
                         // bij stil vernieuwen: alleen een andere sleutel dan we al hadden telt
                         if (silent && token.equals(prev[0])) return;
                         handled[0] = true;
@@ -1012,7 +1040,7 @@ public class MainActivity extends Activity {
                         linkZermelo(school, token, url);
                     });
                 }
-                zw.postDelayed(this, 1000);
+                zw.postDelayed(this, 250); // vaak kijken: dan sluit het venster meteen als je bent ingelogd
             }
         };
         if (silent) prev[0] = GradeChecker.prefs(this).getString("zm_token", null);
@@ -1024,8 +1052,13 @@ public class MainActivity extends Activity {
             }, 25000);
         }
         zw.loadUrl(url);
-        zw.postDelayed(poll, 1500);
+        zw.postDelayed(poll, 500);
     }
+
+    /* "Ingelogd blijven" van Zermelo alvast aanzetten. Zonder dat bewaart Zermelo zijn sleutel nergens (alleen zolang de
+       pagina open is) en kan de app hem niet overnemen: dan bleef je in Zermelo hangen */
+    static final String ZM_REMEMBER_JS = "try{localStorage.setItem('rememberMe','true')}catch(e){}";
+    static void rememberZermelo(WebView v) { v.evaluateJavascript(ZM_REMEMBER_JS, null); }
 
     /* sleutel controleren met users/~me en dan opslaan voor de app en de achtergrondcontrole */
     void linkZermelo(String school, String token, String url) {

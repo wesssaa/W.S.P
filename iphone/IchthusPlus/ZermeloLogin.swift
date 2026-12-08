@@ -10,7 +10,10 @@ final class ZermeloLogin: NSObject, WKNavigationDelegate {
     static let tokenJS = "(function(){var t='';try{t=localStorage.getItem('activeToken')||'';}catch(e){return '';}"
         + "try{var v=JSON.parse(t);if(typeof v==='string')return v;if(v&&typeof v==='object')return v.access_token||v.token||'';}catch(e){}return t;})()"
 
+    static let rememberJS = "if(/\\.zportal\\.nl$/.test(location.hostname)){try{localStorage.setItem('rememberMe','true')}catch(e){}}"
+
     weak var host: WebViewController?
+    private var away = false // al bij het inloggen van school (Microsoft) geweest
     let url: URL
     let silent: Bool
     let web: WKWebView
@@ -36,6 +39,9 @@ final class ZermeloLogin: NSObject, WKNavigationDelegate {
         cfg.websiteDataStore = .default() // dezelfde inlog als het portaal (Microsoft), dus vaak meteen klaar
         // ook hier: op de inlogpagina van Microsoft geen logo van school en de algemene voorbeeldtekst
         cfg.userContentController.addUserScript(WKUserScript(source: WebViewController.loginCSS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        // "ingelogd blijven" van Zermelo alvast aanzetten, voordat Zermelo zelf start. Zonder dat bewaart Zermelo zijn
+        // sleutel nergens (alleen zolang de pagina open is) en kan de app hem niet overnemen: dan bleef je in Zermelo hangen
+        cfg.userContentController.addUserScript(WKUserScript(source: Self.rememberJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: cfg)
         super.init()
         web.navigationDelegate = self
@@ -91,7 +97,8 @@ final class ZermeloLogin: NSObject, WKNavigationDelegate {
         }
         box = b
         web.load(URLRequest(url: url))
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.poll() }
+        // vaak kijken: dan sluit het venster meteen als je bent ingelogd
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in self?.poll() }
     }
 
     @objc private func cancelTapped() { cancel() }
@@ -116,6 +123,20 @@ final class ZermeloLogin: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         let scheme = action.request.url?.scheme?.lowercased() ?? ""
         decisionHandler(["http", "https", "about", "data", "blob"].contains(scheme) ? .allow : .cancel)
+    }
+
+    /* terug van het inloggen bij school (Microsoft): Zermelo zelf hoef je niet te zien, de app neemt het over zodra de
+       sleutel er is. Lukt dat niet binnen 15 s, dan toch weer laten zien (met eventuele foutmelding van Zermelo) */
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard let u = webView.url, let h = u.host?.lowercased() else { return }
+        if !h.hasSuffix(".zportal.nl") { away = true; return }
+        let code = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "code" } ?? false
+        guard !silent, away || code, let b = box else { return }
+        b.alpha = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self, weak b] in
+            guard let self = self, !self.handled else { return }
+            b?.alpha = 1
+        }
     }
 
     func close(_ cancelMsg: String?) {

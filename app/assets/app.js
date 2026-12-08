@@ -1395,6 +1395,9 @@
   .btn { appearance: none; border: 0; font: 700 16px var(--f-display); padding: 13px 22px; border-radius: 14px; background: var(--accent); color: var(--ink); }
   .btn:active { transform: scale(.97); }
   .btn.ghost { background: var(--surface2); color: var(--fg); border: 1px solid var(--line); font-weight: 600; }
+  /* rode knop: in donker zwarte tekst op het lichte rood, in licht witte tekst op iets donkerder rood (goed leesbaar) */
+  .btn.danger { background: var(--red); color: #000; }
+  .app.light .btn.danger { background: color-mix(in srgb, var(--red) 85%, #000); color: #fff; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
   .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: rot .8s linear infinite; }
   @keyframes rot { to { transform: rotate(360deg); } }
@@ -2804,7 +2807,14 @@
     f();
     const t = S.tab;
   }
-  function spinning(on) { refreshBtn.classList.toggle('spin', !!on); }
+  /* het vernieuw-knopje draait alleen als jij zelf vernieuwt (knopje, omlaag trekken, opnieuw inloggen), niet bij
+     het laden bij het openen of op de achtergrond. Telt hoeveel er nog bezig is: pas als alles klaar is, stopt hij */
+  let spinN = 0;
+  function spinning(on) {
+    spinN = Math.max(0, spinN + (on ? 1 : -1));
+    if (!spinN) S.userRefresh = false;
+    refreshBtn.classList.toggle('spin', spinN > 0 && !!S.userRefresh);
+  }
 
   /* Ben je echt uitgelogd bij school? Eén keer los navragen bij het portaal. Een enkele mislukte aanvraag (bijv. net
      na het inloggen, terwijl het portaal de login nog afrondt) is nog geen uitloggen. Geen internet: niet zeker, dus nee */
@@ -3031,6 +3041,12 @@
   /* vernieuwen: rooster, huiswerk en cijfers (en op wifi ook updates), niet alleen het tabblad waar je bent.
      Op 4G/5G alleen wat daar mag (Meer → Datagebruik) plus het tabblad waar je nu bent */
   function refreshCurrent(force) {
+    /* door jou gestart: dan mag het knopje draaien tot alles hieronder klaar is */
+    S.userRefresh = true;
+    spinning(true);
+    try { refreshNow(); } finally { spinning(false); }
+  }
+  function refreshNow() {
     let mobile = false, types = 'rch';
     try {
       mobile = !!(Native && Native.onMobile && Native.onMobile());
@@ -4637,6 +4653,16 @@
         <li>Zoek <b>SideStore</b>, kies <b>Refresh All Apps</b> en tik op <b>Gereed</b>.</li></ol>
       <p class="small muted">SideStore doet het op de achtergrond; iOS legt hem daarna vanzelf weer stil, je hoeft niks af te sluiten. Je telefoon moet om 02:00 wel aan staan en internet hebben.</p>`;
   const openShortcuts = () => { try { Native.open('shortcuts://'); } catch (e) {} };
+  /* eerst vragen of je het zeker weet (bij uitloggen en ontkoppelen); pas bij de rode knop gebeurt het echt */
+  function confirmSheet(title, text, yes, onYes) {
+    const m = document.createElement('div');
+    m.className = 'modal';
+    m.innerHTML = `<div class="sheet"><h3>${esc(title)}</h3><p class="small muted">${esc(text)}</p>
+      <div class="row"><button class="btn ghost" data-a="close" style="flex:1">Annuleren</button><button class="btn danger" data-a="yes" style="flex:1">${esc(yes)}</button></div></div>`;
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-a=close]')) m.remove(); });
+    m.querySelector('[data-a=yes]').onclick = () => { m.remove(); onYes(); };
+    app.appendChild(m);
+  }
   function sideStoreSheet() {
     const m = document.createElement('div');
     m.className = 'modal';
@@ -6219,7 +6245,8 @@
       const zon = main.querySelector('[data-a=zmon]');
       if (zon) zon.onclick = () => zermeloSheet();
       const zoff = main.querySelector('[data-a=zmoff]');
-      if (zoff) zoff.onclick = () => { zermeloUnlink(); S.rooster = {}; S.fresh = {}; try { localStorage.removeItem('cp:wk:r'); } catch (e) {} draw(); };
+      if (zoff) zoff.onclick = () => confirmSheet('Zermelo ontkoppelen?', 'Je rooster komt dan weer uit het leerlingportaal. Je kunt later altijd opnieuw koppelen.', 'Ontkoppelen',
+        () => { zermeloUnlink(); S.rooster = {}; S.fresh = {}; try { localStorage.removeItem('cp:wk:r'); } catch (e) {} draw(); });
       main.querySelector('[data-a=reset]').onclick = () => {
         store = { init: true, seen: {} };
         saveStore();
@@ -6232,7 +6259,7 @@
       /* schoolregels in gewone taal (een onofficiële samenvatting, op GitHub Pages van dit project) in de browser */
       main.querySelector('[data-a=regels]').onclick = () => { if (Native && Native.open) Native.open('https://wesssaa.github.io/W.S.P/schoolregels.html'); else window.open('https://wesssaa.github.io/W.S.P/schoolregels.html', '_blank', 'noopener'); };
       main.querySelector('[data-a=profiel]').onclick = () => { toast('Log in de browser in met je schoolaccount'); if (Native) Native.open('https://' + HOST + '/portaal/mijn_info/mijn_profiel'); };
-      main.querySelector('[data-a=logout]').onclick = logoutAll;
+      main.querySelector('[data-a=logout]').onclick = () => confirmSheet('Uitloggen?', 'Je wordt uitgelogd bij school en Zermelo. Je geopende cijfers, afgevinkt huiswerk en reminders blijven bewaard en komen terug als je weer inlogt.', 'Uitloggen', logoutAll);
     };
     draw();
     if (!S.abs) {
