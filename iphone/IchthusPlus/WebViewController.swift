@@ -15,6 +15,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var started = false // de pagina pas laden als je de app echt opent, niet bij een achtergrondcontrole
     private var ready = false // app.js draait
     private var pendingTab: String? // op een melding of de widget getikt voordat de app klaar was
+    private var mark: UIImageView! // het logo van het opstartscherm
+    private var firstReveal = true // de logo-overgang alleen bij het openen; later (opnieuw laden) gewoon overvloeien
 
     override var preferredStatusBarStyle: UIStatusBarStyle { Prefs.theme == "dark" ? .lightContent : .darkContent }
 
@@ -24,7 +26,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         bridge = Bridge(controller: self)
 
         // het visje (zoals het opstartscherm) zolang de app nog laadt
-        let mark = UIImageView(image: UIImage(named: "LaunchMark"))
+        mark = UIImageView(image: UIImage(named: "LaunchMark"))
         mark.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(mark)
         NSLayoutConstraint.activate([mark.centerXAnchor.constraint(equalTo: view.centerXAnchor), mark.centerYAnchor.constraint(equalTo: view.centerYAnchor)])
@@ -181,9 +183,76 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             }
         }
         NSLog("C.R.H opstarttijd: %d ms tot de app klaar is", Int(Date().timeIntervalSince(AppDelegate.launched) * 1000))
-        // zacht overvloeien van het opstartscherm naar de app
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
-            UIView.animate(withDuration: 0.22) { self.web.alpha = 1 }
+        // de eerste keer: de app komt tevoorschijn door het logo heen; daarna (opnieuw laden) zacht overvloeien
+        if firstReveal && web.alpha == 0 && mark.superview != nil && view.bounds.width > 0 {
+            firstReveal = false
+            logoReveal()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+                UIView.animate(withDuration: 0.22) { self.web.alpha = 1 }
+            }
+        }
+    }
+
+    /* zoals op Android: het opstartscherm krijgt een venster in de vorm van het logo (afgerond vierkant). Eerst wordt het
+       logo van binnen doorzichtig, zodat je de app in het logo ziet, daarna groeit dat venster tot het hele scherm.
+       Het gat is een masker dat iOS zelf animeert: dat blijft soepel, ook als de app net druk aan het opstarten is */
+    private func logoReveal() {
+        let b = view.bounds, c = CGPoint(x: b.midX, y: b.midY)
+        let side0 = mark.bounds.width * 358 / 640 // het vierkant in het logo-plaatje (358 van 640 pixels)
+        let side1 = 2.2 * hypot(b.width / 2, b.height / 2) // groot genoeg dat ook de afgeronde hoeken buiten beeld zijn
+        func path(_ s: CGFloat) -> CGPath {
+            let p = UIBezierPath(rect: b)
+            p.append(UIBezierPath(roundedRect: CGRect(x: c.x - s / 2, y: c.y - s / 2, width: s, height: s), cornerRadius: s * 0.223))
+            return p.cgPath
+        }
+        // achtergrond van het opstartscherm, met het gat, boven de app; het logo daar weer bovenop
+        let cover = UIView(frame: b)
+        cover.backgroundColor = view.backgroundColor
+        cover.isUserInteractionEnabled = false
+        let m = CAShapeLayer()
+        m.fillRule = .evenOdd
+        m.path = path(side0)
+        cover.layer.mask = m
+        view.addSubview(cover)
+        view.bringSubviewToFront(mark)
+        web.alpha = 1
+        // twee beeldjes wachten: dan heeft de app zich onder het logo getekend voordat het venster opengaat
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            let curve = CAMediaTimingFunction(controlPoints: 0.75, 0, 0.25, 1)
+            CATransaction.begin()
+            CATransaction.setCompletionBlock {
+                cover.removeFromSuperview()
+                // het logo terug achter de app, voor als hij later opnieuw moet laden
+                self.mark.layer.removeAllAnimations()
+                self.mark.transform = .identity
+                self.mark.alpha = 1
+                self.view.insertSubview(self.mark, belowSubview: self.web)
+            }
+            let a = CABasicAnimation(keyPath: "path")
+            a.fromValue = path(side0)
+            a.toValue = path(side1)
+            a.duration = 0.72
+            a.timingFunction = curve
+            m.path = path(side1)
+            m.add(a, forKey: "open")
+            // het logo groeit mee met het venster en wordt in het eerste stuk doorzichtig
+            let k = side1 / side0
+            let grow = CABasicAnimation(keyPath: "transform.scale")
+            grow.fromValue = 1
+            grow.toValue = k
+            grow.duration = 0.72
+            grow.timingFunction = curve
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            fade.duration = 0.3
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            self.mark.layer.opacity = 0
+            self.mark.layer.transform = CATransform3DMakeScale(k, k, 1)
+            self.mark.layer.add(grow, forKey: "grow")
+            self.mark.layer.add(fade, forKey: "fade")
+            CATransaction.commit()
         }
     }
 

@@ -40,9 +40,100 @@ public class MainActivity extends Activity {
         if (c == null) return;
         cover = null;
         if (!fade) { removeView(c); return; }
-        c.postDelayed(() -> c.animate().alpha(0f).setDuration(220)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                .withEndAction(() -> removeView(c)).start(), 50);
+        /* de app komt tevoorschijn in een cirkel die vanuit het logo groeit, alsof je de cirkel in gaat. De opstartlaag
+           wordt daarvoor eerst onder de app gezet (de WebView krijgt zo eerst twee beelden om zich te tekenen) */
+        /* pas beginnen als de app echt getekend klaarstaat onder het logo (anders hapert het eerste stuk, omdat het
+           eerste beeld van de app tegelijk met de animatie gemaakt wordt). Uiterlijk na 300 ms gaat hij toch, zodat
+           het opstarten altijd kort blijft */
+        final boolean[] gestart = { false };
+        Runnable go = () -> {
+            if (gestart[0]) return;
+            gestart[0] = true;
+            try { circleIn(c); } catch (Throwable t) {
+                c.animate().alpha(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator())
+                        .withEndAction(() -> removeView(c)).start();
+            }
+        };
+        try {
+            web.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                @Override public void onComplete(long id) { c.postDelayed(go, 34); }
+            });
+        } catch (Throwable t) { c.postDelayed(go, 50); }
+        c.postDelayed(go, 300);
+    }
+
+    /* cirkel-overgang: in het opstartscherm (het logo) groeit vanuit het midden een gat, en door dat gat zie je de app.
+       Tegelijk zoomt het opstartscherm in (1 → 1,5), alsof je door het logo heen de app in gaat. Alleen de opstartlaag
+       beweegt: de app zelf (WebView) staat stil en is al getekend, dat blijft soepel */
+    void circleIn(android.view.View c) {
+        android.view.ViewGroup decor = (android.view.ViewGroup) getWindow().getDecorView();
+        int w = decor.getWidth(), h = decor.getHeight();
+        if (w == 0 || h == 0) throw new IllegalStateException("nog geen maat");
+        boolean light = !"dark".equals(GradeChecker.prefs(this).getString("ui_theme", "light"));
+        float dp = getResources().getDisplayMetrics().density;
+        Hole hole = new Hole(this, getColor(light ? R.color.splash_bg_light : R.color.splash_bg),
+                getDrawable(light ? R.drawable.splash_crh_licht : R.drawable.splash_crh_donker), 288 * dp, 120 * dp);
+        decor.addView(hole, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        /* pas weghalen als het logo-venster er staat (anders een beeld zonder opstartscherm: flits) */
+        hole.post(() -> removeView(c));
+        /* net groot genoeg dat ook de afgeronde hoeken buiten beeld zijn (groter kost alleen maar tekenwerk) */
+        float end = 2.2f * (float) Math.hypot(w / 2f, h / 2f);
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        a.setDuration(720);
+        a.setInterpolator(new android.view.animation.LinearInterpolator());
+        android.view.animation.Interpolator grow = new android.view.animation.PathInterpolator(0.75f, 0f, 0.25f, 1f);
+        a.addUpdateListener(x -> {
+            float t = (float) x.getAnimatedValue();
+            /* eerst wordt het logo van binnen doorzichtig (de app verschijnt in de vorm van het logo), daarna groeit dat
+               venster snel naar buiten tot het hele scherm de app is */
+            float f = Math.min(1f, t / 0.42f);
+            hole.logoAlpha = 1f - f * f * (3 - 2 * f);
+            hole.side = hole.logo + (end - hole.logo) * grow.getInterpolation(t);
+            hole.invalidate();
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator x) { removeView(hole); }
+        });
+        a.start();
+    }
+
+    /* het opstartscherm met een venster in de vorm van het logo (afgerond vierkant, zijde "side") in het midden.
+       In dat venster: het logo zelf, dat doorzichtig wordt (logoAlpha), en daarachter de app */
+    static class Hole extends android.view.View {
+        final int bg;
+        final android.graphics.drawable.Drawable mark; // het logo-plaatje (288dp, met het vierkant van 120dp erin)
+        final float box, logo;
+        final android.graphics.Path path = new android.graphics.Path();
+        final android.graphics.RectF rect = new android.graphics.RectF();
+        float side, logoAlpha = 1f;
+        Hole(android.content.Context ctx, int bg, android.graphics.drawable.Drawable mark, float box, float logo) {
+            super(ctx); this.bg = bg; this.mark = mark; this.box = box; this.logo = logo; this.side = logo;
+        }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, s = side / 2f, rad = side * 0.223f;
+            /* het venster bedekt al het hele scherm (ook de hoeken): niets meer te tekenen */
+            float k = s - rad, dx = Math.max(0, cx - k), dy = Math.max(0, cy - k);
+            if (cx <= s && cy <= s && dx * dx + dy * dy <= rad * rad && logoAlpha <= 0.004f) return;
+            rect.set(cx - s, cy - s, cx + s, cy + s);
+            path.reset();
+            path.addRoundRect(rect, rad, rad, android.graphics.Path.Direction.CW);
+            /* buiten het venster: de achtergrond van het opstartscherm */
+            cv.save();
+            if (Build.VERSION.SDK_INT >= 26) cv.clipOutPath(path);
+            else cv.clipPath(path, android.graphics.Region.Op.DIFFERENCE);
+            cv.drawColor(bg);
+            cv.restore();
+            /* binnen het venster: het logo, even groot als het venster, dat steeds doorzichtiger wordt */
+            if (logoAlpha > 0.004f && mark != null) {
+                float b = box * side / logo / 2f;
+                cv.save();
+                cv.clipPath(path);
+                mark.setBounds(Math.round(cx - b), Math.round(cy - b), Math.round(cx + b), Math.round(cy + b));
+                mark.setAlpha(Math.round(255 * logoAlpha));
+                mark.draw(cv);
+                cv.restore();
+            }
+        }
     }
 
     static void removeView(android.view.View v) {
@@ -87,7 +178,9 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
-        web.setAlpha(0f); // tot de app klaar is zie je het opstartscherm met het visje, geen zwart vlak
+        /* zichtbaar, maar onder de opstartlaag (logo): zo tekent de app zich alvast, en staat hij helemaal klaar als de
+           logo-animatie begint (anders kost dat eerste beeld juist tijdens de animatie tijd, en hapert die) */
+        web.setAlpha(1f);
         // de pagina zelf mag niet scrollen of meeveren: alleen de lijsten in de app scrollen
         web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
@@ -171,7 +264,8 @@ public class MainActivity extends Activity {
                 currentUrl = url;
                 if (url == null || !(url.startsWith(SHELL_URL) || url.startsWith("data:") || url.startsWith("about:"))) shellMode = false;
                 view.animate().cancel();
-                view.setAlpha(0f);
+                /* zolang het logo erover ligt is alles al onzichtbaar; dan zichtbaar laten zodat de app zich alvast tekent */
+                if (cover == null) view.setAlpha(0f);
             }
 
             /* de app al starten zodra de pagina zichtbaar wordt, niet pas als alle plaatjes en scripts van het
