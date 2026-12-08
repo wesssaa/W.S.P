@@ -71,69 +71,48 @@ public class MainActivity extends Activity {
         if (w == 0 || h == 0) throw new IllegalStateException("nog geen maat");
         boolean light = !"dark".equals(GradeChecker.prefs(this).getString("ui_theme", "light"));
         float dp = getResources().getDisplayMetrics().density;
-        Hole hole = new Hole(this, getColor(light ? R.color.splash_bg_light : R.color.splash_bg),
-                getDrawable(light ? R.drawable.splash_crh_licht : R.drawable.splash_crh_donker), 288 * dp, 120 * dp);
+        float logo = 120 * dp; // het afgeronde vierkant van het logo
+        /* licht gemaakt: het opstartscherm met het logo-venster wordt één keer getekend, en daarna alleen nog vergroot
+           (net als het logo). Vergroten is een eigenschap van de laag die Android op de grafische chip doet: per beeldje
+           hoeft er niets opnieuw getekend te worden. De achtergrond is één kleur, dus dat die mee vergroot zie je niet */
+        Hole hole = new Hole(this, getColor(light ? R.color.splash_bg_light : R.color.splash_bg), logo);
+        android.view.View mark = new android.view.View(this) {
+            @Override public boolean hasOverlappingRendering() { return false; } // doorzichtig maken zonder extra laag
+        };
+        mark.setBackground(getDrawable(light ? R.drawable.splash_crh_licht : R.drawable.splash_crh_donker));
         decor.addView(hole, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        decor.addView(mark, new android.widget.FrameLayout.LayoutParams(Math.round(288 * dp), Math.round(288 * dp), android.view.Gravity.CENTER));
         /* pas weghalen als het logo-venster er staat (anders een beeld zonder opstartscherm: flits) */
         hole.post(() -> removeView(c));
-        /* net groot genoeg dat ook de afgeronde hoeken buiten beeld zijn (groter kost alleen maar tekenwerk) */
-        float end = 2.2f * (float) Math.hypot(w / 2f, h / 2f);
-        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        a.setDuration(720);
-        a.setInterpolator(new android.view.animation.LinearInterpolator());
+        /* net groot genoeg dat ook de afgeronde hoeken buiten beeld zijn */
+        float k = 2.2f * (float) Math.hypot(w / 2f, h / 2f) / logo;
         android.view.animation.Interpolator grow = new android.view.animation.PathInterpolator(0.75f, 0f, 0.25f, 1f);
-        a.addUpdateListener(x -> {
-            float t = (float) x.getAnimatedValue();
-            /* eerst wordt het logo van binnen doorzichtig (de app verschijnt in de vorm van het logo), daarna groeit dat
-               venster snel naar buiten tot het hele scherm de app is */
-            float f = Math.min(1f, t / 0.42f);
-            hole.logoAlpha = 1f - f * f * (3 - 2 * f);
-            hole.side = hole.logo + (end - hole.logo) * grow.getInterpolation(t);
-            hole.invalidate();
-        });
-        a.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator x) { removeView(hole); }
-        });
-        a.start();
+        /* eerst wordt het logo van binnen doorzichtig (de app verschijnt in de vorm van het logo), daarna groeit het
+           venster snel naar buiten tot het hele scherm de app is */
+        hole.animate().scaleX(k).scaleY(k).setDuration(720).setInterpolator(grow)
+                .withEndAction(() -> { removeView(hole); removeView(mark); }).start();
+        mark.animate().scaleX(k).scaleY(k).setDuration(720).setInterpolator(grow).start();
+        android.animation.ObjectAnimator fade = android.animation.ObjectAnimator.ofFloat(mark, "alpha", 1f, 0f);
+        fade.setDuration(300);
+        fade.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        fade.start();
     }
 
-    /* het opstartscherm met een venster in de vorm van het logo (afgerond vierkant, zijde "side") in het midden.
-       In dat venster: het logo zelf, dat doorzichtig wordt (logoAlpha), en daarachter de app */
+    /* het opstartscherm (één kleur) met in het midden een venster in de vorm van het logo (afgerond vierkant).
+       Wordt maar één keer getekend; het groeien gaat door de hele laag te vergroten */
     static class Hole extends android.view.View {
-        final int bg;
-        final android.graphics.drawable.Drawable mark; // het logo-plaatje (288dp, met het vierkant van 120dp erin)
-        final float box, logo;
+        final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         final android.graphics.Path path = new android.graphics.Path();
-        final android.graphics.RectF rect = new android.graphics.RectF();
-        float side, logoAlpha = 1f;
-        Hole(android.content.Context ctx, int bg, android.graphics.drawable.Drawable mark, float box, float logo) {
-            super(ctx); this.bg = bg; this.mark = mark; this.box = box; this.logo = logo; this.side = logo;
-        }
-        @Override protected void onDraw(android.graphics.Canvas cv) {
-            float cx = getWidth() / 2f, cy = getHeight() / 2f, s = side / 2f, rad = side * 0.223f;
-            /* het venster bedekt al het hele scherm (ook de hoeken): niets meer te tekenen */
-            float k = s - rad, dx = Math.max(0, cx - k), dy = Math.max(0, cy - k);
-            if (cx <= s && cy <= s && dx * dx + dy * dy <= rad * rad && logoAlpha <= 0.004f) return;
-            rect.set(cx - s, cy - s, cx + s, cy + s);
+        final float logo;
+        Hole(android.content.Context ctx, int bg, float logo) { super(ctx); paint.setColor(bg); this.logo = logo; }
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+            float cx = w / 2f, cy = h / 2f, s = logo / 2f;
             path.reset();
-            path.addRoundRect(rect, rad, rad, android.graphics.Path.Direction.CW);
-            /* buiten het venster: de achtergrond van het opstartscherm */
-            cv.save();
-            if (Build.VERSION.SDK_INT >= 26) cv.clipOutPath(path);
-            else cv.clipPath(path, android.graphics.Region.Op.DIFFERENCE);
-            cv.drawColor(bg);
-            cv.restore();
-            /* binnen het venster: het logo, even groot als het venster, dat steeds doorzichtiger wordt */
-            if (logoAlpha > 0.004f && mark != null) {
-                float b = box * side / logo / 2f;
-                cv.save();
-                cv.clipPath(path);
-                mark.setBounds(Math.round(cx - b), Math.round(cy - b), Math.round(cx + b), Math.round(cy + b));
-                mark.setAlpha(Math.round(255 * logoAlpha));
-                mark.draw(cv);
-                cv.restore();
-            }
+            path.setFillType(android.graphics.Path.FillType.EVEN_ODD); // het scherm min het vierkant = een gat
+            path.addRect(0, 0, w, h, android.graphics.Path.Direction.CW);
+            path.addRoundRect(cx - s, cy - s, cx + s, cy + s, logo * 0.223f, logo * 0.223f, android.graphics.Path.Direction.CW);
         }
+        @Override protected void onDraw(android.graphics.Canvas cv) { cv.drawPath(path, paint); }
     }
 
     static void removeView(android.view.View v) {
