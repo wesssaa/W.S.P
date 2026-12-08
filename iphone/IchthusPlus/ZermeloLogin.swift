@@ -105,8 +105,19 @@ final class ZermeloLogin: NSObject, WKNavigationDelegate {
     func cancel() { close("Inloggen bij Zermelo geannuleerd.") }
 
     /* elke seconde: staan we al in de Zermelo-webapp en heeft die een sleutel? */
+    /* het keuzescherm van Zermelo na het inloggen: "Ingelogd blijven" aan en dan op "WebApp" tikken (één keer per pagina) */
+    static let chooseJS = "(function(){if(window.__crhChose)return;"
+        + "var b=document.evaluate(\"//*[normalize-space(text())='Ingelogd blijven']\",document,null,9,null).singleNodeValue;"
+        + "var w=document.evaluate(\"//*[normalize-space(text())='WebApp']\",document,null,9,null).singleNodeValue;"
+        + "if(!b||!w)return;window.__crhChose=1;"
+        + "var c=document.querySelector('input[type=checkbox]');if(c&&!c.checked)c.click();"
+        + "try{localStorage.setItem('rememberMe','true')}catch(e){}"
+        + "(w.closest('a,button,[onclick],[role=button]')||w).click();})()"
+
     private func poll() {
-        guard !handled, let u = web.url, let h = u.host?.lowercased(), h.hasSuffix(".zportal.nl"), u.path.hasPrefix("/app") else { return }
+        guard !handled, let u = web.url, let h = u.host?.lowercased(), h.hasSuffix(".zportal.nl") else { return }
+        // na het inloggen bij school: het (verborgen) keuzescherm van Zermelo zelf afhandelen
+        if !u.path.hasPrefix("/app") { web.evaluateJavaScript(Self.chooseJS); return }
         web.evaluateJavaScript(Self.tokenJS) { [weak self] res, _ in
             guard let self = self, !self.handled, self.host?.zermelo === self else { return }
             let token = (res as? String ?? "").trimmingCharacters(in: .whitespaces)

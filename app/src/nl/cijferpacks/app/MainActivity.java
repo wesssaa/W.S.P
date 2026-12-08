@@ -1022,7 +1022,11 @@ public class MainActivity extends Activity {
                 if (handled[0] || zermeloWeb != zw) return;
                 String u = zw.getUrl();
                 String host = u == null ? null : Uri.parse(u).getHost();
-                if (host != null && host.endsWith(".zportal.nl") && Uri.parse(u).getPath() != null && Uri.parse(u).getPath().startsWith("/app")) {
+                boolean onApp = host != null && host.endsWith(".zportal.nl") && Uri.parse(u).getPath() != null && Uri.parse(u).getPath().startsWith("/app");
+                /* na het inloggen bij school toont Zermelo een keuzescherm (WebApp, Ingelogd blijven): daar zelf op WebApp
+                   tikken. Dat scherm is verborgen, dus anders wachtte het op een tik die je niet kon zien */
+                if (host != null && host.endsWith(".zportal.nl") && !onApp) zw.evaluateJavascript(ZM_CHOOSE_JS, null);
+                if (onApp) {
                     zw.evaluateJavascript(ZM_TOKEN_JS, res -> {
                         String token = res == null ? "" : res.replace("\"", "").trim();
                         if (handled[0] || zermeloWeb != zw) return;
@@ -1059,6 +1063,15 @@ public class MainActivity extends Activity {
        pagina open is) en kan de app hem niet overnemen: dan bleef je in Zermelo hangen */
     static final String ZM_REMEMBER_JS = "try{localStorage.setItem('rememberMe','true')}catch(e){}";
     static void rememberZermelo(WebView v) { v.evaluateJavascript(ZM_REMEMBER_JS, null); }
+
+    /* het keuzescherm van Zermelo na het inloggen: "Ingelogd blijven" aan en dan op "WebApp" tikken (één keer per pagina) */
+    static final String ZM_CHOOSE_JS = "(function(){if(window.__crhChose)return;"
+            + "var b=document.evaluate(\"//*[normalize-space(text())='Ingelogd blijven']\",document,null,9,null).singleNodeValue;"
+            + "var w=document.evaluate(\"//*[normalize-space(text())='WebApp']\",document,null,9,null).singleNodeValue;"
+            + "if(!b||!w)return;window.__crhChose=1;"
+            + "var c=document.querySelector('input[type=checkbox]');if(c&&!c.checked)c.click();"
+            + "try{localStorage.setItem('rememberMe','true')}catch(e){}"
+            + "(w.closest('a,button,[onclick],[role=button]')||w).click();})()";
 
     /* sleutel controleren met users/~me en dan opslaan voor de app en de achtergrondcontrole */
     void linkZermelo(String school, String token, String url) {

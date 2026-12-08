@@ -687,6 +687,8 @@
   window.__cpZmFailed = msg => {
     S.zmRenewing = false;
     const e = sh.querySelector('.modal.zm .zerr');
+    const sb = sh.querySelector('.modal.zm [data-a=sso]');
+    if (sb) { sb.textContent = 'Inloggen met schoolaccount'; sb.disabled = false; }
     if (e) { e.innerHTML = errBox(msg); return; }
     /* stil opnieuw inloggen bij Zermelo lukte niet (meestal: ook de login bij school is verlopen). De koppeling NIET
        weghalen: je ziet het laatst opgehaalde rooster, en na opnieuw inloggen bij school werkt Zermelo vanzelf weer */
@@ -4599,11 +4601,15 @@
     const err = m.querySelector('.zerr');
     m.querySelector('[data-a=close]').onclick = () => m.remove();
     const sb = m.querySelector('[data-a=sso]');
+    /* "Koppelen…" blijft staan tot het gelukt is (dan gaat dit scherm vanzelf dicht) of mislukt (__cpZmFailed zet hem terug) */
     if (sb) sb.onclick = async () => {
-      sb.textContent = 'Zermelo openen…';
+      if (sb.disabled) return;
+      sb.textContent = 'Koppelen…';
+      sb.disabled = true;
       err.innerHTML = '';
-      try { await zermeloSso(false); } catch (e) { err.innerHTML = errBox(e); }
-      setTimeout(() => { sb.textContent = 'Inloggen met schoolaccount'; }, 1500);
+      const reset = () => { sb.textContent = 'Inloggen met schoolaccount'; sb.disabled = false; };
+      try { await zermeloSso(false); } catch (e) { err.innerHTML = errBox(e); reset(); return; }
+      setTimeout(() => { if (m.isConnected) reset(); }, 60000); /* nooit voor altijd blijven hangen */
     };
     m.addEventListener('click', e => { if (e.target === m) m.remove(); });
     m.querySelector('[data-a=go]').onclick = async () => {
