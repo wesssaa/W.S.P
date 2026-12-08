@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
         if (v.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) v.getParent()).removeView(v);
     }
     boolean injected;
+    volatile long lastGradesSeen;
     volatile boolean shellMode;
     volatile String currentUrl;
 
@@ -56,6 +57,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         // zwart thema gekozen: meteen het donkere thema (en opstartscherm), zodat er bij het openen niks wit flitst
         if ("dark".equals(GradeChecker.prefs(this).getString("ui_theme", "light"))) setTheme(R.style.AppTheme_Dark);
+        getTheme().applyStyle(accentStyle(GradeChecker.prefs(this).getString("ui_accent", "#3ddc97")), true);
         super.onCreate(state);
         // Android 12+: het opstartscherm van het systeem meteen weghalen in plaats van uit te laten faden. Daaronder staat
         // precies hetzelfde logo (windowBackground); met het faden werd het logo even donker en weer licht (flikkeren)
@@ -614,10 +616,31 @@ public class MainActivity extends Activity {
             try { Reminders.setRules(getApplicationContext(), json); } catch (Throwable t) { CrashLog.write(MainActivity.this, "Herinneringsregels", t); }
         }
 
+        /* een cijfer is in de app geopend (unboxt): de achtergrondcontrole moet dat cijfer ook als bekend zien, anders kwam
+           er later nog een melding "Nieuw cijfer voor ..." over een cijfer dat je al had gezien. Hooguit eens per halve minuut */
+        @JavascriptInterface
+        public void gradesSeen() {
+            if (!ok()) return;
+            long t = System.currentTimeMillis();
+            if (t - lastGradesSeen < 30_000L) return;
+            lastGradesSeen = t;
+            new Thread(() -> {
+                try { GradeChecker.gradesSeen(getApplicationContext()); }
+                catch (java.io.IOException ignored) { }
+                catch (Throwable e) { CrashLog.write(getApplicationContext(), "Cijfers onthouden", e); }
+            }).start();
+        }
+
         @JavascriptInterface
         public void setHwItems(String json) {
             if (!ok()) return;
-            try { Reminders.mergeItems(getApplicationContext(), new org.json.JSONArray(json)); } catch (Throwable t) { CrashLog.write(MainActivity.this, "Huiswerk voor herinneringen", t); }
+            try {
+                /* {from, to, items}: al het huiswerk van die week (wat er niet meer bij staat gaat eruit); een lijst: alleen toevoegen */
+                if (json != null && json.trim().startsWith("{")) {
+                    org.json.JSONObject o = new org.json.JSONObject(json);
+                    Reminders.mergeItems(getApplicationContext(), o.getJSONArray("items"), o.optLong("from"), o.optLong("to"));
+                } else Reminders.mergeItems(getApplicationContext(), new org.json.JSONArray(json));
+            } catch (Throwable t) { CrashLog.write(MainActivity.this, "Huiswerk voor herinneringen", t); }
         }
 
         /* eigen reminders: lijst ophalen/opslaan, en Android om "precies op tijd" vragen */
@@ -872,6 +895,32 @@ public class MainActivity extends Activity {
             }
             runOnUiThread(() -> applyBars("light".equals(mode)));
         }
+
+        /* accentkleur ook voor het systeem: het druppeltje onder de tekstcursor (en tekst selecteren) krijgt die kleur */
+        @JavascriptInterface
+        public void setAccent(String hex) {
+            if (!ok()) return;
+            if (hex == null || !hex.matches("#[0-9a-fA-F]{6}")) return;
+            GradeChecker.prefs(MainActivity.this).edit().putString("ui_accent", hex).apply();
+            runOnUiThread(() -> getTheme().applyStyle(accentStyle(hex), true));
+        }
+    }
+
+    /* SWATCHES uit app.js (zelfde volgorde als Accent0..6 in styles.xml); een eigen kleur krijgt de dichtstbijzijnde */
+    static final int[] ACCENTS = { 0x3DDC97, 0xFFD34D, 0xFF4D6D, 0xFF8A3D, 0x4DA3FF, 0xB07CFF, 0xFFFFFF, 0x6B6B6B };
+    static final int[] ACCENT_STYLES = { R.style.Accent0, R.style.Accent1, R.style.Accent2, R.style.Accent3,
+            R.style.Accent4, R.style.Accent5, R.style.Accent6, R.style.Accent7 };
+
+    static int accentStyle(String hex) {
+        int c;
+        try { c = Integer.parseInt(hex.replace("#", ""), 16); } catch (Throwable t) { return R.style.Accent0; }
+        int best = 0; long bestD = Long.MAX_VALUE;
+        for (int i = 0; i < ACCENTS.length; i++) {
+            long dr = ((c >> 16) & 255) - ((ACCENTS[i] >> 16) & 255), dg = ((c >> 8) & 255) - ((ACCENTS[i] >> 8) & 255), db = (c & 255) - (ACCENTS[i] & 255);
+            long d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        return ACCENT_STYLES[best];
     }
 
     /* de Zermelo-webapp bewaart zijn toegangssleutel in localStorage onder "activeToken" (gewone tekst, soms JSON) */

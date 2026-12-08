@@ -30,10 +30,27 @@ public class Reminders {
     }
 
     /** Huiswerk bewaren (van de achtergrondcontrole of de app); oude items vallen weg. */
-    static synchronized void mergeItems(Context ctx, JSONArray items) {
+    static void mergeItems(Context ctx, JSONArray items) { mergeItems(ctx, items, 0, 0); }
+
+    /** Met een periode (from..to, ms): dit is ál het huiswerk van school in die periode. Wat er eerder wel stond maar nu
+     *  niet meer (door de docent weggehaald, bijv. een toets die niet doorgaat) gaat eruit, zodat daar geen herinnering
+     *  meer voor komt. Eigen huiswerk ("own-...") blijft staan: dat komt niet van school. */
+    static synchronized void mergeItems(Context ctx, JSONArray items, long from, long to) {
         try {
             SharedPreferences sp = GradeChecker.prefs(ctx);
             JSONObject all = new JSONObject(sp.getString("hw_items", "{}"));
+            if (from > 0 && to > from) {
+                java.util.Set<String> here = new java.util.HashSet<>();
+                for (int i = 0; i < items.length(); i++) here.add(items.getJSONObject(i).optString("id"));
+                List<String> gone = new ArrayList<>();
+                Iterator<String> it0 = all.keys();
+                while (it0.hasNext()) {
+                    String id = it0.next();
+                    long dt = all.getJSONObject(id).optLong("date");
+                    if (!id.startsWith("own-") && dt >= from && dt < to && !here.contains(id)) gone.add(id);
+                }
+                for (String id : gone) all.remove(id);
+            }
             for (int i = 0; i < items.length(); i++) {
                 JSONObject it = items.getJSONObject(i);
                 if (it.optLong("date") > 0) all.put(it.getString("id"), it);

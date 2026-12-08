@@ -81,8 +81,9 @@ struct Provider: TimelineProvider {
     }
 
     func entry(at now: Date, _ all: [Lesson]) -> Entry {
-        let accent = Color(hex: Shared.defaults?.string(forKey: "w_accent") ?? "") ?? Color(red: 1, green: 0.83, blue: 0.3)
         let light = Shared.light
+        let accent = Color(readableHex: Shared.defaults?.string(forKey: "w_accent") ?? "", onLight: light)
+            ?? Color(readableHex: "#FFD34D", onLight: light) ?? .yellow
         // lessen die uitvallen tellen als "nu" niet mee
         var cur: Lesson?, next: Lesson?, after: Lesson?
         for l in all where l.e > now {
@@ -221,5 +222,20 @@ extension Color {
     init?(hex: String) {
         guard hex.count == 7, hex.hasPrefix("#"), let v = UInt32(hex.dropFirst(), radix: 16) else { return nil }
         self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+
+    /* de accentkleur, maar op een witte widget donker genoeg om te lezen (contrastnorm 4,5:1). Geel, wit of mintgroen
+       vallen anders weg op wit. Zelfde tint, alleen donkerder; bijna-wit (geen kleur) wordt gewoon bijna zwart */
+    init?(readableHex hex: String, onLight: Bool) {
+        guard hex.count == 7, hex.hasPrefix("#"), let v = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        var r = Double((v >> 16) & 0xFF) / 255, g = Double((v >> 8) & 0xFF) / 255, b = Double(v & 0xFF) / 255
+        if onLight {
+            func lin(_ x: Double) -> Double { x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+            func onWhite() -> Double { 1.05 / (0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) + 0.05) }
+            if max(r, g, b) - min(r, g, b) < 0.08 { r = 0.07; g = 0.07; b = 0.08 }
+            var n = 0
+            while onWhite() < 4.5 && n < 40 { r *= 0.94; g *= 0.94; b *= 0.94; n += 1 }
+        }
+        self.init(red: r, green: g, blue: b)
     }
 }

@@ -76,8 +76,23 @@ enum Checker {
 
     static func runAll(notify: Bool, types: String = "rch", agenda: Bool = true) async throws {
         guard claimRun() else { return }
-        defer { releaseRun() }
+        defer {
+            releaseRun()
+            if takeSeenPending() { Task.detached { try? await gradesSeen() } }
+        }
         try await runAllInner(notify: notify, types: types, agenda: agenda)
+    }
+
+    /* een cijfer is in de app geopend: de cijfers (zonder melding) opnieuw onthouden. Loopt er net een controle, dan
+       niet overslaan maar meteen daarna doen (anders kwam er later alsnog een melding over dat cijfer) */
+    private static var seenPending = false
+    private static func takeSeenPending() -> Bool { runLock.lock(); defer { runLock.unlock() }; let p = seenPending; seenPending = false; return p }
+    private static func markSeenPending() { runLock.lock(); seenPending = true; runLock.unlock() }
+
+    static func gradesSeen() async throws {
+        guard claimRun() else { markSeenPending(); return }
+        defer { releaseRun() }
+        try await runAllInner(notify: false, types: "c", agenda: false)
     }
 
     private static func runAllInner(notify: Bool, types: String, agenda: Bool) async throws {
@@ -182,11 +197,13 @@ enum Checker {
     static func checkHomework(_ p: Portal, notify: Bool) async throws {
         let mon = monday(Date())
         var current: [(key: String, v: [String])] = [] // {vak, onderwerp, datum, tekst, toets, gemaakt}
+        var weekOf: [String: Int] = [:], weekOk = [false, false] // week echt uitgelezen: wat weg is mag uit de herinneringen
         for w in 0..<2 {
             let d = Calendar.current.date(byAdding: .day, value: 7 * w, to: mon)!
             let html = try await p.get(Portal.base + pHuiswerk + "?startdate=" + fmt(d) + "&done=all", marker: "som_huiswerk")
             guard let table = HTML.between(HTML.section(html, "som_huiswerk"), "<table", "</table>") else { continue }
             let heads = HTML.groups("(?s)<th[^>]*>(.*?)</th>", table).map { HTML.text($0[1]).lowercased() }
+            weekOk[w] = !heads.isEmpty
             guard let body = HTML.between(table, "<tbody", "</tbody>") else { continue }
             for tr in HTML.groups("(?s)<tr([^>]*)>(.*?)</tr>", body) {
                 let cells = HTML.groups("(?s)<td([^>]*)>(.*?)</td>", tr[2]).map { HTML.text($0[2]) }
@@ -197,16 +214,23 @@ enum Checker {
                 current.removeAll { $0.key == k }
                 current.append((k, [vak, ond, dat, cell("huiswerk"), cell("toets").lowercased().contains("ja") ? "1" : "",
                                     cell("gemaakt").lowercased().range(of: "ja|✓|x", options: .regularExpression) != nil ? "1" : ""]))
+                weekOf[k] = w
             }
         }
 
-        // voor de herinneringen: huiswerk met inleverdatum bewaren
-        var items: [[String: Any]] = []
-        for e in current {
-            guard let d = parseDate(e.v[2]) else { continue }
-            items.append(["id": e.key, "vak": e.v[0], "ond": e.v[1], "date": d.timeIntervalSince1970 * 1000, "toets": !e.v[4].isEmpty, "gemaakt": !e.v[5].isEmpty])
+        // voor de herinneringen: huiswerk met inleverdatum bewaren, per week. Een week die echt uitgelezen is, is compleet:
+        // wat er eerder stond en nu weg is (bijv. een toets die eruit is gehaald) krijgt geen herinnering meer
+        for w in 0..<2 {
+            var items: [[String: Any]] = []
+            for e in current where weekOf[e.key] == w {
+                guard let d = parseDate(e.v[2]) else { continue }
+                items.append(["id": e.key, "vak": e.v[0], "ond": e.v[1], "date": d.timeIntervalSince1970 * 1000, "toets": !e.v[4].isEmpty, "gemaakt": !e.v[5].isEmpty])
+            }
+            let from = Calendar.current.date(byAdding: .day, value: 7 * w, to: mon)!.timeIntervalSince1970 * 1000
+            let to = Calendar.current.date(byAdding: .day, value: 7 * w + 7, to: mon)!.timeIntervalSince1970 * 1000
+            if weekOk[w] { HomeworkReminders.mergeItems(items, from: from, to: to) }
+            else { HomeworkReminders.mergeItems(items) }
         }
-        HomeworkReminders.mergeItems(items)
 
         let known = Prefs.d.stringArray(forKey: "hw_known")
         Prefs.set("hw_known", current.map { $0.key + "\u{1}" + $0.v[3] })

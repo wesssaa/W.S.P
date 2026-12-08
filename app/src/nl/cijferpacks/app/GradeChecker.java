@@ -142,10 +142,26 @@ public class GradeChecker {
 
     static void runAll(Context ctx, boolean notify, String types) throws Exception {
         if (!RUNNING.compareAndSet(false, true)) return;
-        try { runAllInner(ctx, notify, types); } finally { RUNNING.set(false); }
+        try { runAllInner(ctx, notify, types, true); } finally { RUNNING.set(false); seenAfterRun(ctx); }
     }
 
-    static void runAllInner(Context ctx, boolean notify, String types) throws Exception {
+    /* een cijfer is in de app geopend: de cijfers (zonder melding) opnieuw onthouden. Loopt er net een controle, dan
+       wordt dit niet overgeslagen maar meteen daarna gedaan (anders kwam er later alsnog een melding over dat cijfer) */
+    static volatile boolean SEEN_PENDING;
+
+    static void gradesSeen(Context ctx) throws Exception {
+        if (!RUNNING.compareAndSet(false, true)) { SEEN_PENDING = true; return; }
+        SEEN_PENDING = false;
+        try { runAllInner(ctx, false, "c", false); } finally { RUNNING.set(false); }
+    }
+
+    private static void seenAfterRun(Context ctx) {
+        if (!SEEN_PENDING) return;
+        try { gradesSeen(ctx); } catch (Exception ignored) { }
+    }
+
+    /* agenda=false: alleen wat gevraagd is (bij een geopend cijfer hoeft de jaaragenda niet opnieuw opgehaald te worden) */
+    static void runAllInner(Context ctx, boolean notify, String types, boolean agenda) throws Exception {
         CookieManager.getInstance();
         Exception first = null;
         if (types.contains("c")) try { checkGrades(ctx, notify && on(ctx, "n_grades")); } catch (LoggedOut e) { loggedOut(ctx, notify); return; } catch (Exception e) { first = e; }
@@ -158,7 +174,7 @@ public class GradeChecker {
             prefs(ctx).edit().putInt("out_count", 0).putBoolean("out_told", false).apply();
             try { ((android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ID_LOGIN); } catch (Exception ignored) { }
         }
-        refreshAgenda(ctx, false);
+        if (agenda) refreshAgenda(ctx, false);
         persistPortalCookies();
         if (first != null) throw first;
     }
@@ -262,6 +278,8 @@ public class GradeChecker {
     static void checkHomework(Context ctx, boolean notify) throws Exception {
         Calendar mon = monday(Calendar.getInstance());
         Map<String, String[]> current = new LinkedHashMap<>(); // sleutel -> {vak, onderwerp, datum, tekst, toets}
+        Map<String, Integer> weekOf = new java.util.HashMap<>(); // sleutel -> welke week (0 of 1)
+        boolean[] weekOk = new boolean[2]; // die week echt uitgelezen (dan mag wat er niet meer staat uit de herinneringen)
         for (int w = 0; w < 2; w++) {
             Calendar c = (Calendar) mon.clone();
             c.add(Calendar.DAY_OF_MONTH, 7 * w);
@@ -272,6 +290,8 @@ public class GradeChecker {
             List<String> heads = new ArrayList<>();
             Matcher th = TH.matcher(table);
             while (th.find()) heads.add(text(th.group(1)).toLowerCase(Locale.ROOT));
+            /* tabel met kopjes = de pagina is goed geladen (zonder regels = die week geen huiswerk) */
+            weekOk[w] = !heads.isEmpty();
             String body = between(table, "<tbody", "</tbody>");
             if (body == null) continue;
             Matcher tr = TR.matcher(body);
@@ -284,18 +304,28 @@ public class GradeChecker {
                 String hw = cell(cells, heads, "huiswerk"), toets = cell(cells, heads, "toets"), gem = cell(cells, heads, "gemaakt");
                 String k = vak + "|" + dat + "|" + ond;
                 current.put(k, new String[] { vak, ond, dat, hw, toets.toLowerCase(Locale.ROOT).contains("ja") ? "1" : "", gem.toLowerCase(Locale.ROOT).matches(".*(ja|✓|x).*") ? "1" : "" });
+                weekOf.put(k, w);
             }
         }
 
-        /* voor de herinneringen: huiswerk met inleverdatum bewaren */
-        org.json.JSONArray forRemind = new org.json.JSONArray();
-        for (Map.Entry<String, String[]> e : current.entrySet()) {
-            Calendar d = parseDate(e.getValue()[2]);
-            if (d == null) continue;
-            forRemind.put(new JSONObject().put("id", e.getKey()).put("vak", e.getValue()[0]).put("ond", e.getValue()[1])
-                    .put("date", d.getTimeInMillis()).put("toets", !e.getValue()[4].isEmpty()).put("gemaakt", !e.getValue()[5].isEmpty()));
+        /* voor de herinneringen: huiswerk met inleverdatum bewaren, per week. Een week die echt uitgelezen is, is
+           compleet: wat er eerder stond en nu weg is (bijv. een toets die eruit is gehaald) krijgt geen herinnering meer */
+        for (int w = 0; w < 2; w++) {
+            org.json.JSONArray forRemind = new org.json.JSONArray();
+            for (Map.Entry<String, String[]> e : current.entrySet()) {
+                if (weekOf.get(e.getKey()) != w) continue;
+                Calendar d = parseDate(e.getValue()[2]);
+                if (d == null) continue;
+                forRemind.put(new JSONObject().put("id", e.getKey()).put("vak", e.getValue()[0]).put("ond", e.getValue()[1])
+                        .put("date", d.getTimeInMillis()).put("toets", !e.getValue()[4].isEmpty()).put("gemaakt", !e.getValue()[5].isEmpty()));
+            }
+            Calendar c = (Calendar) mon.clone();
+            c.add(Calendar.DAY_OF_MONTH, 7 * w);
+            long from = c.getTimeInMillis();
+            c.add(Calendar.DAY_OF_MONTH, 7);
+            if (weekOk[w]) Reminders.mergeItems(ctx, forRemind, from, c.getTimeInMillis());
+            else Reminders.mergeItems(ctx, forRemind);
         }
-        Reminders.mergeItems(ctx, forRemind);
 
         SharedPreferences sp = prefs(ctx);
         Set<String> known = sp.getStringSet("hw_known", null);

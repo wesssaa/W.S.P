@@ -18,10 +18,16 @@ enum HomeworkReminders {
     }
 
     /* huiswerk bewaren (van de achtergrondcontrole of de app); oude items vallen weg */
-    static func mergeItems(_ list: [[String: Any]]) {
+    /* met een periode (from..to, ms): dit is ál het huiswerk van school in die periode. Wat er eerder wel stond maar nu
+       niet meer (door de docent weggehaald, bijv. een toets die niet doorgaat) gaat eruit. Eigen huiswerk blijft staan */
+    static func mergeItems(_ list: [[String: Any]], from: Double = 0, to: Double = 0) {
         // via de wachtrij: de app en de achtergrondcontrole kunnen tegelijk huiswerk toevoegen
         NotifQueue.q.sync {
             var all = items()
+            if from > 0 && to > from {
+                let here = Set(list.compactMap { $0["id"] as? String })
+                all = all.filter { id, it in id.hasPrefix("own-") || num(it["date"]) < from || num(it["date"]) >= to || here.contains(id) }
+            }
             for it in list { if let id = it["id"] as? String, num(it["date"]) > 0 { all[id] = it } }
             let cutoff = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 * 1000 - 86400_000
             all = all.filter { num($0.value["date"]) >= cutoff }

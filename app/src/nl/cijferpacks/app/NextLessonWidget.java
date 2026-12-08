@@ -102,7 +102,8 @@ public class NextLessonWidget extends AppWidgetProvider {
         int pct = Math.max(0, Math.min(100, sp.getInt("w_alpha", 100)));
         v.setInt(R.id.w_bg, "setImageAlpha", Math.round(255f * pct / 100f));
         /* alleen echt lichte kleuren (geel, lichtgroen, wit) aanpassen; de rest blijft precies jouw accentkleur */
-        if ("light".equals(sp.getString("w_theme", "dark")) && lum(accent) > 0.72) v.setTextColor(R.id.w_when, darken(accent));
+        /* (getest met de echte contrastnorm: mintgroen viel er eerst buiten en was op wit slecht te lezen) */
+        if ("light".equals(sp.getString("w_theme", "dark")) && onWhite(accent) < 4.5) v.setTextColor(R.id.w_when, darken(accent));
 
         Intent open = new Intent(ctx, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -168,7 +169,12 @@ public class NextLessonWidget extends AppWidgetProvider {
         return v;
     }
 
-    static double lum(int c) { return (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0; }
+    /* contrast van een kleur op wit (zoals de contrastnorm: 4,5 of meer is goed leesbaar) */
+    static double onWhite(int c) {
+        double l = 0.2126 * lin(Color.red(c)) + 0.7152 * lin(Color.green(c)) + 0.0722 * lin(Color.blue(c));
+        return 1.05 / (l + 0.05);
+    }
+    static double lin(int x) { double v = x / 255.0; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
 
     /* zelfde kleur, maar donker genoeg om op wit te lezen. Iets donkerder én voller (meer verzadiging), zodat hij niet
        grijzig wordt zoals eerst; wit zelf (geen kleur) wordt gewoon donker */
@@ -178,6 +184,8 @@ public class NextLessonWidget extends AppWidgetProvider {
         if (hsv[1] < 0.08f) return 0xFF111114;
         hsv[1] = Math.min(1f, Math.max(hsv[1], 0.75f));
         hsv[2] = Math.min(hsv[2], 0.62f);
+        /* sommige kleuren (groen, cyaan) zijn dan nog te licht: stapje voor stapje donkerder tot hij goed leesbaar is */
+        while (onWhite(Color.HSVToColor(hsv)) < 4.5 && hsv[2] > 0.2f) hsv[2] -= 0.04f;
         return Color.HSVToColor(hsv);
     }
 

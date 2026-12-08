@@ -147,13 +147,19 @@
     /* alleen een doorverwijzing naar de inlogpagina (ander adres) betekent echt uitgelogd */
     if (new URL(r.url).hostname !== HOST) throw loggedOut();
     if (!r.ok) throw r.status === 401 || r.status === 403 ? loggedOut() : offline();
-    /* het portaal antwoordt weer gewoon: niet (meer) uitgelogd. Stond de vraag of het vakje nog, dan weg ermee */
-    if (S.schoolOut) setTimeout(schoolBack, 0); else S.schoolOut = false;
     syncClock(r);
     const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
     if (mustHave && !doc.querySelector(mustHave)) {
       if (!doc.querySelector('.wp3-portal-main, .main-content')) throw loggedOut();
       throw new Error('Deze pagina van het portaal ziet er anders uit dan verwacht.');
+    }
+    /* het portaal antwoordt weer gewoon: niet (meer) uitgelogd. Stond de vraag of het vakje nog, dan weg ermee */
+    /* ook een eerdere "uitgelogd" uit de controle telt niet meer, en een vraag die nog onderweg is gaat niet meer open.
+       Pas hier, na de controle hierboven: een pagina "sessie verlopen" (ook gewoon 200) is geen bewijs dat je ingelogd bent */
+    if (mustHave || doc.querySelector('.wp3-portal-main, .main-content')) {
+      S.okAt = Date.now();
+      if (S.outCheck && S.outCheck.out) S.outCheck = null;
+      if (S.schoolOut || sh.querySelector('.modal.relog')) setTimeout(schoolBack, 0); else S.schoolOut = false;
     }
     return doc;
   }
@@ -572,9 +578,11 @@
     if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(k => { delete next[k]; });
     ls.set('cp:hwseen', next);
     setHwPending(pending);
-    /* de herinneringen op Android kennen zo meteen het nieuwste huiswerk */
+    /* de herinneringen kennen zo meteen het nieuwste huiswerk. Met de week erbij: wat in die week niet meer bij school
+       staat (bijv. een toets die eruit is gehaald) gaat uit de herinneringen */
     try {
-      if (Native && Native.setHwItems) Native.setHwItems(JSON.stringify(items.filter(it => it.date).map(it => ({ id: it.id, vak: it.vak, ond: it.onderwerp, date: it.date, toets: !!it.toets, gemaakt: !!it.gemaakt }))));
+      if (Native && Native.setHwItems) Native.setHwItems(JSON.stringify({ from: wk, to: addDays(monday, 7).getTime(),
+        items: items.filter(it => it.date && !String(it.id).startsWith('own-')).map(it => ({ id: it.id, vak: it.vak, ond: it.onderwerp, date: it.date, toets: !!it.toets, gemaakt: !!it.gemaakt })) }));
     } catch (e) {}
     return items;
   }
@@ -672,7 +680,8 @@
     S.rooster = {}; S.fresh = {}; try { localStorage.removeItem('cp:wk:r'); } catch (e) {}
     S.rDay = null;
     S.zmRenewing = false;
-    sh.querySelectorAll('.modal.zm').forEach(x => x.remove());
+    /* ook de vraag "Opnieuw inloggen bij Zermelo" weg: je bent net ingelogd (bijv. stil vernieuwd terwijl hij openstond) */
+    sh.querySelectorAll('.modal.zm, .modal.relogzm').forEach(x => x.remove());
     if (S.tab === 'rooster') renderRooster(); else if (S.tab === 'meer') renderMore();
   };
   window.__cpZmFailed = msg => {
@@ -701,29 +710,233 @@
     let mon = defaultMonday();
     const close = () => p.remove();
     p.closePanel = close;
-    const draw = async () => {
-      const fri = addDays(mon, 4);
-      p.innerHTML = `<div class="panel-h"><h2 style="font-size:22px">${esc(name)}</h2><button class="btn" data-a="done">Klaar</button></div>
-        <div class="weeknav"><button class="ibtn" data-d="-7">‹</button><div class="lbl">Week ${isoWeek(mon)}<small>${mon.getDate()}/${mon.getMonth() + 1} t/m ${fri.getDate()}/${fri.getMonth() + 1}</small></div><button class="ibtn" data-d="7">›</button></div>
-        <div data-body>${skeleton('rooster')}</div>`;
-      p.querySelector('[data-a=done]').onclick = close;
-      p.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => { mon = addDays(mon, +b.dataset.d); draw(); }; });
-      const body = p.querySelector('[data-body]'), want = mon.getTime();
-      try {
-        const days = DEMO ? DEMO.rooster(mon) : await loadZermelo(mon, code);
-        if (mon.getTime() !== want || !p.isConnected) return;
-        const html = days.map(d => {
-          const ls2 = d.lessons.filter(l => l.vak);
-          return `<div class="day-h">${esc(niceDay(new Date(d.date)))}</div>` + (ls2.length ? ls2.map(l => `<div class="card-box les${l.uitval ? ' vervallen' : ''}">
-            <div class="uur"><b>${esc(l.uur || '–')}</b></div>
-            <div class="wat"><b>${esc(vakName(l.vak))} ${l.uitval ? '<span class="tag red">UITVAL</span>' : ''}</b><span>${esc(lesTijd(l.tijd))}${l.docent ? ' · ' + esc(l.docent) : ''}</span></div>
-            <div class="lok">${esc(l.lokaal || '–')}</div></div>`).join('') : `<div class="free small-free"><b>Vrij</b></div>`);
-        }).join('');
-        body.innerHTML = html || emptyHtml('rooster', 'Geen lessen deze week', '');
-      } catch (e) { if (p.isConnected) body.innerHTML = errBox(e); }
+    /* kop, weekbalk en onderaan een ✕ blijven staan; alleen het rooster zelf wisselt (en schuift mee bij vegen) */
+    p.innerHTML = `<div class="panel-h"><h2 style="font-size:22px">${esc(name)}</h2><button class="btn" data-a="done">Klaar</button></div>
+      <div class="weeknav"><button class="ibtn" data-d="-7" aria-label="Vorige week">‹</button><div class="lbl"></div><button class="ibtn" data-a="today" style="display:none;width:auto;padding:0 10px;font-size:13px;font-weight:700">Vandaag</button><button class="ibtn" data-d="7" aria-label="Volgende week">›</button></div>
+      <div data-body></div>
+      <div class="cmpbar"><button class="cmpbtn" data-a="cmp" aria-pressed="false">Vergelijk met mij</button></div>
+      <button class="fold-x" data-a="x" aria-label="Rooster sluiten"><span aria-hidden="true">✕</span></button>`;
+    const body = p.querySelector('[data-body]'), lbl = p.querySelector('.weeknav .lbl');
+    p.querySelector('[data-a=done]').onclick = close;
+    p.querySelector('[data-a=x]').onclick = close;
+    /* vergelijken met je eigen rooster: blijft aan als je naar een andere week gaat */
+    let cmpOn = false;
+    const cmpBtn = p.querySelector('[data-a=cmp]');
+    cmpBtn.onclick = () => {
+      cmpOn = !cmpOn; buzz(8);
+      cmpBtn.classList.toggle('on', cmpOn); cmpBtn.setAttribute('aria-pressed', String(cmpOn));
+      cmpBtn.textContent = cmpOn ? 'Stoppen met vergelijken' : 'Vergelijk met mij';
+      draw(0, true);
     };
-    draw();
+    /* weken van de ander die je al zag: zolang dit scherm open is 5 minuten onthouden (terugvegen en vergelijken aan/uit
+       gaan dan meteen). Alleen in het geheugen: na sluiten is het weg, gegevens van anderen bewaren we niet */
+    const weeks = new Map();
+    const otherWeek = m => {
+      const k = m.getTime(), w = weeks.get(k);
+      if (w && Date.now() - w.t < 5 * 60000) return w.p;
+      const p = (DEMO ? Promise.resolve(DEMO.rooster(m)) : loadZermelo(m, code)).then(days => {
+        days.forEach(d => { d.lessons = d.lessons.filter(l => l.vak); });
+        const e = weeks.get(k); if (e && e.p === p) e.days = days;
+        return days;
+      });
+      weeks.set(k, { p, t: Date.now() });
+      p.catch(() => { if (weeks.get(k) && weeks.get(k).p === p) weeks.delete(k); });
+      return p;
+    };
+    const klaar = m => { const w = weeks.get(m.getTime()); return !!(w && w.days && Date.now() - w.t < 5 * 60000); };
+    /* jouw eigen rooster van die week: staat het al in de app, dan dat (niet opnieuw ophalen) */
+    const myWeek = m => S.rooster[m.getTime()] ? Promise.resolve(S.rooster[m.getTime()]) : Promise.resolve().then(() => loadRooster(m));
+    /* elke keer tekenen krijgt een nummer: komt een oudere (tragere) lading later binnen, dan wordt die genegeerd */
+    let drawGen = 0;
+    /* naar een andere week; dir: waar de nieuwe week vandaan komt (1 = van rechts, -1 = van links) */
+    const step = dir => { mon = addDays(mon, 7 * dir); draw(dir); };
+    /* terug naar deze week (komt van de kant waar die week ligt) */
+    const todayBtn = p.querySelector('[data-a=today]');
+    todayBtn.onclick = () => { const to = defaultMonday(); const dir = to > mon ? 1 : -1; buzz(8); mon = to; draw(dir); };
+    p.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => step(+b.dataset.d > 0 ? 1 : -1); });
+    /* vegen: naar links = volgende week, naar rechts = vorige. Het rooster volgt je vinger */
+    let sw = null;
+    p.addEventListener('touchstart', e => { sw = e.touches.length === 1 && !sh.querySelector('.modal') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null, dx: 0 } : null; }, { passive: true });
+    p.addEventListener('touchmove', e => {
+      if (!sw) return;
+      const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+      if (!sw.axis && Math.hypot(dx, dy) > 10) sw.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+      if (sw.axis !== 'x') return;
+      sw.dx = dx;
+      body.style.transition = 'none';
+      body.style.transform = `translateX(${dx * 0.9}px)`;
+      body.style.opacity = String(1 - Math.min(Math.abs(dx) / (p.clientWidth || 1), 1) * 0.5);
+    }, { passive: true });
+    const settleBody = () => { body.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s'; body.style.transform = ''; body.style.opacity = ''; };
+    p.addEventListener('touchend', () => {
+      const s = sw; sw = null;
+      if (!s || s.axis !== 'x') return;
+      if (Math.abs(s.dx) < 60) { settleBody(); return; }
+      const dir = s.dx < 0 ? 1 : -1;
+      buzz(8);
+      /* de oude week schuift weg, de nieuwe komt van de andere kant binnen */
+      body.style.transition = 'transform .16s ease-in, opacity .16s';
+      body.style.transform = `translateX(${-dir * 45}%)`;
+      body.style.opacity = '0';
+      setTimeout(() => step(dir), 150);
+    }, { passive: true });
+    p.addEventListener('touchcancel', () => { if (sw && sw.axis === 'x') settleBody(); sw = null; }, { passive: true });
+    /* soft: alleen vergelijken aan/uit. Dan geen skelet: het rooster blijft staan, wordt even iets vager en gaat zacht
+       over in het nieuwe (zelfde week, dus alleen de inhoud verandert) */
+    const rustig = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+    const draw = async (dir, soft) => {
+      const fri = addDays(mon, 4);
+      lbl.innerHTML = `Week ${isoWeek(mon)}<small>${mon.getDate()}/${mon.getMonth() + 1} t/m ${fri.getDate()}/${fri.getMonth() + 1}</small>`;
+      /* "Vandaag" komt zacht tevoorschijn in plaats van ineens */
+      const toonVandaag = mon.getTime() !== defaultMonday().getTime();
+      if (toonVandaag && todayBtn.style.display === 'none') {
+        todayBtn.style.display = '';
+        try { if (!rustig()) todayBtn.animate([{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' }); } catch (e) {}
+      } else if (!toonVandaag) todayBtn.style.display = 'none';
+      soft = soft && body.querySelector('.wk');
+      if (soft) { body.style.transition = 'opacity .18s ease'; body.style.opacity = '.45'; }
+      /* al opgehaald (ook je eigen week bij vergelijken): geen laadscherm ertussen */
+      else if (!klaar(mon) || (cmpOn && !S.rooster[mon.getTime()])) body.innerHTML = skeleton('rooster');
+      if (dir) {
+        /* binnenkomen van de kant waar je heen veegde */
+        body.style.transition = 'none';
+        body.style.transform = `translateX(${dir * 30}%)`;
+        body.style.opacity = '0';
+        void body.offsetWidth;
+        settleBody();
+      }
+      const gen = ++drawGen;
+      try {
+        const [days, mine] = await Promise.all([otherWeek(mon), cmpOn ? myWeek(mon).catch(() => null) : null]);
+        if (gen !== drawGen || !p.isConnected) return;
+        body.innerHTML = otherWeekHtml(days, mine ? mine.map(d => ({ ...d, lessons: d.lessons.filter(l => l.vak) })) : null);
+        if (cmpOn && !mine) body.insertAdjacentHTML('afterbegin', '<p class="small muted" style="text-align:center">Je eigen rooster kon niet worden geladen.</p>');
+        /* verkorte lessen op de juiste hoogte zetten (zoals in je eigen rooster), en "verkort ⓘ" toont de lestijden */
+        placeShort(body);
+        placeSpans(body);
+        /* de volgende week alvast ophalen (alleen op wifi): vooruit vegen gaat dan zonder laadscherm */
+        try { if (!(Native && Native.onMobile && Native.onMobile())) otherWeek(addDays(mon, 7)).catch(() => {}); } catch (e) {}
+        if (soft) {
+          /* vager → nieuwe inhoud → zacht weer scherp, met een klein beetje beweging */
+          body.style.transition = 'none';
+          /* bij "minder beweging" alleen vervagen, niet schalen */
+          try { body.animate(rustig() ? [{ opacity: .45 }, { opacity: 1 }] : [{ opacity: .45, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' }); } catch (e) {}
+          body.style.opacity = '';
+        }
+        body.querySelectorAll('[data-lestijden]').forEach(b => { b.onclick = e => { e.stopPropagation(); lestijdenSheet(); }; });
+        /* tik op een vakje: alle lessen van dat uur (ook wat uitvalt en wat ervoor in de plaats komt) */
+        /* bij vergelijken is elk vakje (ook een leeg) aan te tikken: dan zie je wat de ander en wat jij dat uur hebt */
+        body.querySelectorAll(mine ? '[data-c]' : '[data-ou]').forEach(b => {
+          b.onclick = () => {
+            const [di, u] = (b.dataset.c || b.dataset.ou).split(':').map(Number), d = days[di];
+            const ofUur = ls => ls.filter(l => l.vak && parseInt(l.uur, 10) === u);
+            const rowsOf = ls => ls.length ? ls.map(l => `<div class="listrow"><span class="muted">${esc(lesTijd(l.tijd))}</span><b>${esc(vakName(l.vak))}${l.uitval ? ' <span class="tag red">UITVAL</span>' : ''}${l.lokaal ? ' · ' + esc(l.lokaal) : ''}${l.docent ? ' · ' + l.docent.split(/,\s*/).filter(Boolean).map(c => docBtn(c)).join(', ') : ''}</b></div>`).join('')
+              : '<div class="listrow"><span class="muted">Geen les</span><b>vrij</b></div>';
+            const ls2 = ofUur(d.lessons);
+            let inhoud = rowsOf(ls2);
+            if (mine) {
+              const md = mine.find(x => sameDay(new Date(x.date), new Date(d.date)));
+              inhoud = `<div class="setting-h sub">${esc(name)}</div>${inhoud}<div class="setting-h sub">Jij</div>${rowsOf(md ? ofUur(md.lessons) : [])}`;
+            }
+            const m = document.createElement('div');
+            m.className = 'modal';
+            m.innerHTML = `<div class="sheet"><h3>${esc(niceDay(new Date(d.date)))} · ${u}e uur</h3>
+              ${inhoud}
+              <button class="btn ghost" data-a="close">Sluiten</button></div>`;
+            m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-a=close]')) m.remove(); });
+            app.appendChild(m);
+          };
+        });
+      } catch (e) { if (gen === drawGen && p.isConnected) { body.style.opacity = ''; body.innerHTML = errBox(e); } }
+    };
+    /* eerst in beeld zetten, dan tekenen (in de preview komt het rooster meteen, en dan moet het scherm er al zijn) */
     app.appendChild(p);
+    draw();
+  }
+  /* weekoverzicht voor het rooster van iemand anders: dagen naast elkaar, lesuren als rijen (zoals de Week-weergave
+     van je eigen rooster). Valt een les uit en komt er een ander vak voor in de plaats, dan staan ze allebei in het
+     vakje: het nieuwe vak groot, het uitgevallen vak klein en doorgestreept */
+  function otherWeekHtml(days, mine) {
+    const today = dayStart(now());
+    /* vergelijken (mine = jouw rooster van dezelfde week): per dag jouw lessen die doorgaan */
+    const act = ls => ls.filter(l => !l.uitval && !isNaN(parseInt(l.uur, 10)));
+    const mijnDag = new Map();
+    /* een keuze-uur dat je nog niet hebt gekozen is geen les */
+    if (mine) mine.forEach(d => mijnDag.set(dayStart(new Date(d.date)).getTime(), act(d.lessons.filter(l => !l.keuze))));
+    const mijnVan = d => mijnDag.get(dayStart(new Date(d.date)).getTime()) || [];
+    const cmpOf = (d, u, theirs) => {
+      /* alleen op dagen waarop jullie allebei les hebben (geen kleuren op vakantie of een vrije dag) */
+      if (!mine || !act(d.lessons).length || !mijnVan(d).length) return { c: '', me: [] };
+      const me = mijnVan(d).filter(l => parseInt(l.uur, 10) === u), th = act(theirs);
+      /* samen vrij: een tussenuur voor jullie allebei, dus na de eerste en voor de laatste les van jou én van de ander
+         (dan zijn jullie allebei op school). Ervoor of erna is geen tussenuur */
+      const tussen = ls => { const us = ls.map(l => parseInt(l.uur, 10)); return u > Math.min(...us) && u < Math.max(...us); };
+      return { c: !me.length && !th.length && tussen(mijnVan(d)) && tussen(act(d.lessons)) ? ' cmp-vrij' : '', me };
+    };
+    const uren = [...new Set([...days, ...(mine || [])].flatMap(d => d.lessons.map(l => parseInt(l.uur, 10)).filter(u => !isNaN(u))))].sort((a, b) => a - b);
+    const rows = uren.length ? Array.from({ length: uren[uren.length - 1] - uren[0] + 1 }, (_, i) => uren[0] + i) : [];
+    /* tijden, pauzes en verkorte dagen: precies zoals bij je eigen rooster */
+    const { hm, uurAB, uurTijdOf, breakAfter, shortDay, tijdOp, vkOf } = weekTimes(days);
+    /* de hele week leeg en geen vakantie: het rooster is er nog niet */
+    const noRooster = days.every(d => !d.lessons.length) && addDays(new Date(days[0].date), 7).getTime() > today.getTime();
+    /* vergelijken: per dag het eerste en laatste uur van jou en van de ander (voor de lijntjes langs de dag, zie placeSpans) */
+    const range = ls => { const us = ls.map(l => parseInt(l.uur, 10)); return us.length ? [Math.min(...us), Math.max(...us)] : null; };
+    const spans = mine ? days.map((d, di) => ({ di, ik: range(mijnVan(d)), hij: range(act(d.lessons)) })).filter(s => s.ik || s.hij) : [];
+    let html = `<div class="wk${spans.length ? ' cmpw' : ''}" style="grid-template-columns: 38px repeat(${days.length}, minmax(0, 1fr))"${spans.length ? ` data-spans="${esc(JSON.stringify(spans))}"` : ''}><div></div>`;
+    days.forEach(d => {
+      const x = new Date(d.date), why = dayReason(d.date);
+      /* vrij met een reden uit de jaaragenda (bijv. Kerstvakantie): die reden eronder, kort */
+      const tag = d.lessons.length ? (shortDay(d) ? '<i class="wfree vk" data-lestijden>verkort ⓘ</i>' : d.lessons.some(l => l.project && !l.uitval) ? '<i class="wfree pj">project</i>' : '')
+        : why ? `<i class="wfree" title="${esc(why)}">${esc(/vakantie/i.test(why) ? 'vakantie' : 'vrij')}</i>` : noRooster ? '<i class="wfree">–</i>' : '<i class="wfree">vrij</i>';
+      html += `<div class="wkh${sameDay(x, today) ? ' today' : ''}">${DAYS_SHORT[x.getDay()]}<b>${x.getDate()}</b>${tag}</div>`;
+    });
+    rows.forEach((u, ri) => {
+      if (ri > 0) { const p = breakAfter(rows[ri - 1]); if (p) html += `<div class="wkp"><span>${esc(p)}</span></div>`; }
+      const ab = uurTijdOf(u);
+      html += `<div class="wku"${ab ? ` data-a="${ab[0]}" data-b="${lesEnd(ab[0], ab[1])}"` : ''}><b>${u}</b>${ab ? `<small>${hm(ab[0])}</small><small class="end">${hm(lesEnd(ab[0], ab[1]))}</small>` : ''}</div>`;
+      days.forEach((d, di) => {
+        const ls2 = d.lessons.filter(l => parseInt(l.uur, 10) === u);
+        const cmp = cmpOf(d, u, ls2);
+        /* vergelijken: in een gekleurd vakje alleen de tijd (begin en eind onder elkaar); de kleur zegt de rest */
+        const tijdIn = (a, b) => `<span class="wkct">${hm(a)}<br>${hm(lesEnd(a, b))}</span>`;
+        if (!ls2.length) {
+          /* op een verkorte dag staat een gekleurd leeg vakje op de verkorte tijd van dat uur (net als de lessen eromheen) */
+          const v = cmp.c && shortDay(d) ? vkOf(u) : null;
+          const k = v ? ` data-kort data-ka="${v[0]}" data-kb="${v[1]}" style="min-height:30px;height:30px;align-self:start"` : '';
+          const t = v || uurTijdOf(u);
+          html += cmp.c ? `<div class="wkc empty${cmp.c}" data-c="${di}:${u}"${k}>${t ? tijdIn(t[0], t[1]) : ''}</div>` : `<div class="wkc empty"${mine ? ` data-c="${di}:${u}"` : ''}></div>`;
+          return;
+        }
+        const l = ls2.find(x => !x.uitval) || ls2[0];
+        /* uitgevallen lessen naast een les die wel doorgaat: dat is wat er in de plaats van komt */
+        const weg = l.uitval ? [] : ls2.filter(x => x.uitval);
+        const meer = ls2.filter(x => x !== l && !weg.includes(x)).length;
+        /* verkorte les: lager vakje met de echte tijd erin (zoals bij je eigen rooster) */
+        const [a, b] = tijdOp(d, l), abN = uurAB(u);
+        const kort = a != null && b != null && abN && shortDay(d) && b - a < abN[1] - abN[0];
+        const kortH = kort ? Math.max(30, Math.round(48 * (b - a) / (abN[1] - abN[0]))) : 0;
+        /* bij vergelijken geen kleuren voor project, toets of wijziging: dan is alleen "samen vrij" gekleurd (anders leek
+           een projectles in je accentkleur op een gezamenlijk tussenuur) */
+        const plain = !!mine;
+        html += `<button class="wkc${d.date < today.getTime() ? ' past' : ''}${l.uitval ? ' uit' : ''}${!plain && l.type === 'exam' ? ' exam' : ''}${!plain && (weg.length || l.lokaalAnders || l.tijdAnders) ? ' chg' : ''}${!plain && l.project && !l.uitval ? ' proj' : ''}${cmp.c}" data-ou="${di}:${u}" data-c="${di}:${u}"${kort ? ` style="min-height:${kortH}px;height:${kortH}px;align-self:start" data-kort data-ka="${a}" data-kb="${b}"` : ''}>
+          ${mine && a != null && b != null ? tijdIn(a, b) : `<b>${esc(l.vak.toUpperCase().slice(0, 5))}</b><span>${esc((l.lokaal || '').split(',')[0])}</span>${kort ? `<em class="wkt">${hm(a)}–${hm(b)}</em>` : ''}${weg.map(x => `<s class="wkx">${esc(x.vak.toUpperCase().slice(0, 5))}</s>`).join('')}${meer ? '<i>+' + meer + '</i>' : ''}`}</button>`;
+      });
+    });
+    html += '</div>';
+    if (mine) html += '<div class="cmp-leg"><span><i class="cmp-vrij"></i>samen vrij</span><span><i class="span-ik"></i>jouw dag</span><span><i class="span-hij"></i>dag van de ander</span></div>';
+    /* vrije dagen met een reden (vakantie, studiedag): eronder uitgeschreven, zoals bij je eigen rooster */
+    const freeHtml = days.filter(d => !d.lessons.length && dayReason(d.date))
+      .map(d => `<div class="free small-free"><b>Vrij · ${esc(niceDay(new Date(d.date)))}</b><span>${esc(dayReason(d.date))}</span></div>`).join('');
+    html += freeHtml;
+    const other = days.flatMap(d => d.lessons.filter(l => isNaN(parseInt(l.uur, 10))).map(l => [d, l]));
+    if (other.length) html += `<div class="day-h">Overig</div>` + other.map(([d, l]) => `<div class="card-box small">${esc(niceDay(new Date(d.date)))} · ${esc(lesTijd(l.tijd))} · ${esc(vakName(l.vak))}${l.lokaal ? ' · ' + esc(l.lokaal) : ''}${l.uitval ? ' · <b style="color:var(--red)">uitval</b>' : ''}</div>`).join('');
+    /* geen enkele les: geen lege tabel, maar wat er aan de hand is (vakantie, nog geen rooster of gewoon geen lessen) */
+    /* alleen naar de lessen van de ander kijken (bij vergelijken komen de uren ook uit jouw rooster) */
+    if (!days.some(d => d.lessons.some(l => !isNaN(parseInt(l.uur, 10)))) && !other.length) {
+      if (noRooster && days.some(d => !dayReason(d.date))) return freeHtml + emptyHtml('rooster', 'Nog geen rooster', 'Het rooster voor deze week is er nog niet.');
+      return freeHtml || emptyHtml('rooster', 'Geen lessen deze week', '');
+    }
+    return html + `<p class="small muted" style="text-align:center;margin-top:8px">${mine ? 'Tik op een uur om te zien wat jullie allebei hebben' : 'Tik op een les voor details'}</p>`;
   }
   /* zoeklijst voor "rooster van iemand anders", zoals Alle roosters in Zermelo: leerlingen (nummer + klas) en docenten
      (code + naam). Alleen in het geheugen: gegevens van anderen bewaren we niet */
@@ -884,6 +1097,17 @@
         project: isProj(a), projNaam: isProj(a) ? clean(a.schedulerRemark || a.remark || '') : '',
         opmerking: isProj(a) ? '' : clean(a.remark || a.schedulerRemark || '')
       });
+    });
+    /* verkort rooster: een uitgevallen les houdt in Zermelo zijn oude (gewone) tijd, de rest schuift naar voren.
+       Op tijd gesorteerd kwam dan bijv. het 6e uur (uitval, 11:20) na het 7e (verkort, 10:45). Uitgevallen lessen
+       met een lesuur zetten we daarom vóór het eerste les met een hoger uur */
+    byDay.forEach((list, k) => {
+      const out = list.filter(x => !(x.uitval && x.uur));
+      list.filter(x => x.uitval && x.uur).forEach(c => {
+        const n = +c.uur, i = out.findIndex(x => x.uur && +x.uur > n);
+        out.splice(i < 0 ? out.length : i, 0, c);
+      });
+      byDay.set(k, out);
     });
     const days = [];
     for (let i = 0; i < 5; i++) { const k = addDays(monday, i).getTime(); days.push({ date: k, lessons: byDay.get(k) || [] }); }
@@ -1053,7 +1277,7 @@
   .app {
     --bg: #0d0c0a; --surface: #161512; --surface2: #201e1a; --line: #2b2924; --fg: #f3f1ec; --fg2: #c9c5bb; --muted: #8d887d; --nav: #0d0c0a;
     --accent: #ffd34d; --ink: #000; --accent-text: var(--accent);
-    --red: #ff6b5e; --red-bg: #2b1311; --red-line: #5e2822; --red-fg: #ffd9d4; --good: #4fd98a; --good-bg: #10261a; --gold: #ffc83d; --gold-bg: #2b2310;
+    --red: #ff6b5e; --red-bg: #2b1311; --red-line: #5e2822; --red-fg: #ffd9d4; --good: #4fd98a; --good-bg: #10261a; --gold: #ffc83d; --gold-bg: #2b2310; --blue: #5aa9ff; --violet: #b58cff;
     --vk-l: 74%; --vk-bg: .16;
     --f-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
     --f-body: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -1065,7 +1289,7 @@
   }
   .app.light {
     --bg: #f6f5f2; --surface: #ffffff; --surface2: #efede8; --line: #e2dfd7; --fg: #17160f; --fg2: #45423a; --muted: #6f6b61; --nav: #ffffff;
-    --red: #d6382b; --red-bg: #fdecea; --red-line: #f2bdb7; --red-fg: #7d1d15; --good: #138a4a; --good-bg: #e5f5ec; --gold: #a86f00; --gold-bg: #fdf3dc;
+    --red: #d6382b; --red-bg: #fdecea; --red-line: #f2bdb7; --red-fg: #7d1d15; --good: #138a4a; --good-bg: #e5f5ec; --gold: #a86f00; --gold-bg: #fdf3dc; --blue: #1f6fd1; --violet: #7a4fd6;
     --vk-l: 36%; --vk-bg: .13; color-scheme: light; --accent-text: color-mix(in srgb, var(--accent) 42%, #000); /* 42%: ook met een witte of gele accentkleur goed leesbaar op wit (minstens 4,5:1) */
   }
   /* thema met achtergrondfoto: foto onder een donkere (of lichte) waas, vlakken half doorzichtig */
@@ -1243,7 +1467,7 @@
   .vk-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 24px; padding: 0 6px; border-radius: 7px;
     font: 700 11px var(--f-mono); letter-spacing: .04em; text-transform: uppercase; vertical-align: middle;
     /* alle vakken één stijl: witte letters op een licht doorzichtig vakje in de accentkleur */
-    color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .35); background: color-mix(in srgb, var(--accent) 42%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, rgb(255 255 255 / .3)); }
+    color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .35); background: color-mix(in srgb, var(--accent) 38%, transparent); /* 38%: ook met wit als accent nog leesbaar (4,5:1) */ box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, rgb(255 255 255 / .3)); }
   /* (geen blur achter elk vakje: dat kost op telefoons veel bij het scrollen en je ziet het nauwelijks) */
   /* licht thema: zachte, warme schaduwen in plaats van harde randen, zodat vlakken van de achtergrond loskomen */
   .app.light { --bg: #f3f1ec; --line: #e7e3da; --sh: 0 1px 2px rgb(60 45 10 / .06), 0 4px 16px rgb(60 45 10 / .07); --sh-sm: 0 1px 2px rgb(60 45 10 / .07), 0 2px 6px rgb(60 45 10 / .05); }
@@ -1365,7 +1589,7 @@
   .fold-h .chev { transition: transform .34s cubic-bezier(.2, .8, .2, 1); }
   @media (prefers-reduced-motion: reduce) { .fold-body, .fold-in, .fold-h .chev { transition: none; } }
   .ov-pill { padding: 4px 10px; border-radius: 99px; font: 700 12px var(--f-body); white-space: nowrap; }
-  .ov-pill.over { background: color-mix(in srgb, var(--green, #3fb950) 18%, var(--surface)); color: var(--green, #2e8b3e); }
+  .ov-pill.over { background: color-mix(in srgb, var(--good) 18%, var(--surface)); color: var(--good); }
   .app.light .ov-pill.over { color: #1d6b2c; } /* donkerder groen: op het lichte groen anders slecht leesbaar */
   .ov-pill.bespreking { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--accent-text); }
   .ov-pill.niet { background: color-mix(in srgb, var(--red) 14%, var(--surface)); color: var(--red); }
@@ -1376,9 +1600,8 @@
   .ov-chip.low b { color: var(--red); }
   .ov-line { display: flex; gap: 8px; font-size: 13px; align-items: baseline; }
   .ov-line > span:first-child { font-weight: 800; width: 14px; flex-shrink: 0; }
-  .ov-line.ok > span:first-child { color: var(--green, #2e8b3e); }
+  .ov-line.ok > span:first-child { color: var(--good); }
   .ov-line.no > span:first-child { color: var(--red); }
-  .app:not(.light) .ov-pill.over, .app:not(.light) .ov-line.ok > span:first-child { color: #4cc767; }
   /* Leerjaar + "Vorige jaren" en de vakken van een eerder jaar */
   .yearrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .yearrow .linkbtn { width: auto; padding: 6px 0; border-bottom: 0; font-size: 13px; color: var(--accent-text); }
@@ -1778,6 +2001,9 @@
   .wkc[data-kort] { padding: 1px 2px; gap: 0; line-height: 1.05; }
   .wkc[data-kort] b { font-size: 10.5px; }
   .wkc[data-kort] span { font-size: 8px; }
+  .wkc .wkx { font: 700 8px/1.1 var(--f-mono); color: var(--red); text-decoration: line-through; opacity: .85; }
+  /* verkort vakje is te laag voor nog een regel: de rand laat al zien dat er iets veranderd is, tikken toont wat */
+  .wkc[data-kort] .wkx { display: none; }
   .wkc .wkt { font: 600 7px/1.1 var(--f-mono); font-style: normal; color: var(--muted); letter-spacing: -.04em; white-space: nowrap; }
   .wkh .wfree.vk { cursor: pointer; text-decoration: underline dotted; white-space: nowrap; letter-spacing: 0; }
   .vkbtn { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--accent-text); text-decoration: underline dotted; }
@@ -1841,6 +2067,35 @@
   .hw-in-les.isdone b, .hw-in-les.isdone .txt { opacity: .5; }
   .wkc.chg::after { content: ''; position: absolute; top: 4px; left: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
   .wkc.now { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+  /* rooster van iemand anders vergelijken met dat van jou: samen vrij (groen), tegelijk les (blauw), alleen jij les (geel, gestippeld) */
+  .app .wk .wkc.cmp-vrij, .app:not(.light) .wk .wkc.cmp-vrij { background: color-mix(in srgb, var(--good) 20%, var(--surface)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--good) 70%, transparent); }
+  .wkc .wkct { font: 700 10px/1.25 var(--f-mono); color: var(--fg); text-align: center; letter-spacing: -.02em; }
+  .wk .wkc { transition: background .25s, box-shadow .25s; }
+  .cmpbar { display: flex; justify-content: center; margin: 10px 0 2px; }
+  .cmpbtn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 600 14px var(--f-body); padding: 8px 16px; border-radius: 999px; transition: background .2s, color .2s, border-color .2s, transform .12s; }
+  .cmpbtn:active { transform: scale(.96); }
+  .cmpbtn.on { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+  .cmp-leg { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 10px 0 0; font-size: 12px; color: var(--fg2); }
+  .cmp-leg span { display: inline-flex; align-items: center; gap: 6px; }
+  .cmp-leg i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .cmp-leg i.cmp-vrij { background: color-mix(in srgb, var(--good) 20%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--good); }
+  /* lijntjes langs de dag: links jouw dag (geel), rechts die van de ander (paars) */
+  .wk.cmpw { column-gap: 18px; position: relative; }
+  /* elke dag een eigen lichte achtergrond, zodat je ziet welke lijntjes en vakjes bij welke dag horen */
+  .wk > .daybg { position: absolute !important; z-index: 0 !important; border-radius: 12px; pointer-events: none; background: color-mix(in srgb, var(--fg) 3%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 14%, transparent); animation: dayin .3s ease both; }
+  /* om en om een donkerdere kolom: zo zie je in één oogopslag waar een dag begint en eindigt */
+  /* de omlijning loopt links verder door (daar staan de lijntjes): de dagnaam schuift mee naar het midden ervan */
+  .wk.cmpw .wkh { transform: translateX(-6px); }
+  .wk.cmpw .wkh .wfree.vk { font-size: 8px; }
+  .wk > .daybg.alt { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+  @keyframes dayin { from { opacity: 0; } to { opacity: 1; } }
+  .wk > .spanbar { position: absolute !important; z-index: 2; width: 3px; border-radius: 2px; pointer-events: none; animation: spanin .35s cubic-bezier(.2, .8, .2, 1) both; transform-origin: top; }
+  .spanbar.ik { background: var(--gold); }
+  .spanbar.hij { background: var(--violet); }
+  @keyframes spanin { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+  .cmp-leg i.span-ik, .cmp-leg i.span-hij { width: 4px; height: 16px; border-radius: 2px; }
+  .cmp-leg i.span-ik { background: var(--gold); }
+  .cmp-leg i.span-hij { background: var(--violet); }
 
   /* meer */
   .swatches { display: flex; flex-wrap: wrap; gap: 10px; position: relative; }
@@ -2002,7 +2257,7 @@
   /* nieuw: sloten en lijst */
   .bn { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border-radius: 18px; background: var(--accent); color: var(--ink); }
   .bn b { font: 800 18px var(--f-display); letter-spacing: -.01em; }
-  .bn small { display: block; opacity: .75; font-size: 12px; margin-top: 2px; }
+  .bn small { display: block; opacity: .9; /* .75 was op een grijze accentkleur net niet leesbaar genoeg */ font-size: 12px; margin-top: 2px; }
   .bn .btn { background: var(--ink); color: var(--accent); padding: 11px 16px; }
   .glist { display: flex; flex-direction: column; }
 
@@ -2060,7 +2315,9 @@
     /* "minder beweging" aan op de telefoon: geen schudden, flits over het hele scherm, confetti of inslaand cijfer */
     .ub-pack, .app.shaking, .sp, .lock i, .flash, .cf, .ub-n.fin { animation: none; }
     .flash, .cf { display: none; }
+    .wk > .daybg, .wk > .spanbar { animation: none; }
   }
+  .app.acc-dark:not(.light) { --accent-text: color-mix(in srgb, var(--accent) 45%, #fff); }
   `;
 
   /* ---------- opbouw ---------- */
@@ -2150,11 +2407,26 @@
     const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
     const hex = m ? '#' + m[1] : '#ffd34d';
     const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
-    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    /* tekst op de accentkleur: zwart of wit, wat het meeste contrast geeft (echte helderheid, zoals bij de contrastnorm;
+       de oude schatting gaf wit op cyaan en roze, en dat was slecht leesbaar) */
+    const lin = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; };
+    const lum = .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
     app.style.setProperty('--accent', hex);
-    app.style.setProperty('--ink', lum > 0.55 ? '#000' : '#fff');
+    app.style.setProperty('--ink', (lum + .05) / .05 >= 1.05 / (lum + .05) ? '#000' : '#fff');
+    /* een donkere accentkleur (grijs) als tekst op zwart: te weinig contrast, dus in het zwarte thema lichter */
+    app.classList.toggle('acc-dark', (lum + .05) / .05 < 6);
+    sysAccent(hex);
     return hex;
   }
+  /* ook het systeem (druppeltje onder de tekstcursor, selecteren) in de accentkleur. Een heel lichte kleur (wit) in het
+     lichte thema: donkerder, net als --accent-text, anders zie je het druppeltje niet op een witte achtergrond */
+  function sysAccent(hex) {
+    const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    const licht = Math.min(r, g, b) > 200 && app.classList.contains('light');
+    const sys = licht ? '#' + [r, g, b].map(x => pad2hex(Math.round(x * 0.42))).join('') : hex;
+    try { if (Native && Native.setAccent) Native.setAccent(sys); } catch (e) {}
+  }
+  const pad2hex = x => x.toString(16).padStart(2, '0');
   let accent = applyAccent(ls.get('cp:accent', '#ffd34d'));
 
   /* thema: zwart (standaard) of licht */
@@ -2162,6 +2434,8 @@
     app.classList.toggle('light', t === 'light');
     host.style.background = t === 'light' ? '#f2f2f5' : '#000';
     try { if (Native && Native.setTheme) Native.setTheme(t); } catch (e) {}
+    /* het druppeltje hangt af van het thema (wit op wit), dus opnieuw doorgeven */
+    try { sysAccent(accent); } catch (e) {} /* (bij het opstarten bestaat accent nog niet: dan doet applyAccent het) */
     /* het logo bovenin: zwart vierkant in het witte thema, wit vierkant in het zwarte thema */
     const mk = sh.querySelector('.hmark');
     if (mk) mk.src = assetUrl('themes/' + (t === 'light' ? 'mark.png' : 'mark-wit.png'));
@@ -2540,6 +2814,10 @@
        seconde nog één keer kijken. Pas als het dan nog zo is, ben je echt uitgelogd */
     if (!(await outOnce())) return false;
     await new Promise(res => setTimeout(res, 1500));
+    if (!(await outOnce())) return false;
+    /* in de eerste halve minuut na het openen (vaak: net ingelogd) duurt dat afronden soms langer: nog één keer, na 3 s */
+    if (performance.now() > 30000) return true;
+    await new Promise(res => setTimeout(res, 3000));
     return outOnce();
   }
   async function outOnce() {
@@ -2635,8 +2913,10 @@
        sim: vanuit de ontwikkelaarsopties (ook in de preview). Altijd eerst vragen, nooit vanzelf naar de inlogpagina */
     if ((DEMO && !sim) || S.loginAsked || sh.querySelector('.modal.relog') || main.querySelector('.center [data-a=login]')) return;
     S.loginAsked = true;
-    /* eerst navragen of je echt bent uitgelogd (geen vals alarm, bijv. net na het inloggen) */
-    if (!sim && !(await checkOut())) { S.loginAsked = false; S.schoolOut = false; return; }
+    /* eerst navragen of je echt bent uitgelogd (geen vals alarm, bijv. net na het inloggen). Lukte er intussen een
+       gewone aanvraag bij het portaal, dan ben je dus wel ingelogd: niet vragen */
+    const asked = Date.now();
+    if (!sim && (!(await checkOut()) || (S.okAt || 0) >= asked)) { S.loginAsked = false; S.schoolOut = false; return; }
     S.schoolOut = true;
     /* alleen vragen op een tabblad dat de schoollogin nodig heeft (Huiswerk, Cijfers, en het rooster als het van het
        portaal komt). Elders (bijv. het Zermelo-rooster) nog niet: dan vraagt go() het zodra je zo'n tabblad opent */
@@ -2779,7 +3059,12 @@
   const allGrades = () => (S.grades ? S.grades.grades : []).concat(S.dev);
   const isNew = g => g.dev ? !S.devSeen.has(g.id) : store.seen[g.id] !== g.val;
   const newGrades = () => S.grades || S.dev.length ? allGrades().filter(isNew).sort((a, b) => score(a) - score(b)) : [];
-  const markSeen = g => { if (g.dev) S.devSeen.add(g.id); else { store.seen[g.id] = g.val; saveStore(); } };
+  /* geopend cijfer: ook de achtergrondcontrole laten weten dat het bekend is (geen melding meer achteraf) */
+  const markSeen = g => {
+    if (g.dev) { S.devSeen.add(g.id); return; }
+    store.seen[g.id] = g.val; saveStore();
+    try { if (Native && Native.gradesSeen) Native.gradesSeen(); } catch (e) {}
+  };
   const findGrade = id => allGrades().find(g => g.id === id);
 
   const pass = g => score(g) >= 5.5;
@@ -3805,13 +4090,120 @@
     return last.offsetTop + last.offsetHeight;
   }
   /* verkorte lessen: vakje verschuiven en inkorten tot het klopt met de tijden links */
-  function placeShort() {
-    const wk = main.querySelector('.wk');
+  /* tijden per lesuur (de tijd die het vaakst bij dat uur hoort), pauzes en verkorte dagen voor een week */
+  function weekTimes(days) {
+    const uurTijd = {};
+    days.forEach(d => d.lessons.forEach(l => {
+      const u = parseInt(l.uur, 10), [a, b] = (l.tijd || '').split('-').map(toMin);
+      if (isNaN(u) || a == null || b == null) return;
+      const k = a + '-' + b;
+      (uurTijd[u] = uurTijd[u] || {})[k] = ((uurTijd[u] || {})[k] || 0) + 1;
+    }));
+    const hm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+    /* de gewone tijd van een uur: komt de vaste schooltijd voor, dan die. Anders de tijd die het vaakst voorkomt, maar
+       liefst niet die van een verkorte dag (had iemand een uur alleen op een verkorte dag les, dan leek de verkorte tijd
+       "gewoon" en ontstond er een nep-pauze in de tabel) */
+    const asKey = s => s ? s.split('-').map(toMin).join('-') : '';
+    const uurAB = u => {
+      const t = uurTijd[u];
+      if (!t) return null;
+      const g = asKey(LESTIJDEN.gewoon[u - 1]), vk = asKey(LESTIJDEN.verkort[u - 1]);
+      if (g && t[g]) return g.split('-').map(Number);
+      const ks = Object.keys(t).sort((x, y) => t[y] - t[x]), best = ks.find(k => k !== vk);
+      /* alleen de verkorte tijd komt voor (bijv. het 1e uur alleen op een verkorte dag): dan de gewone schooltijd */
+      if (!best && g) return g.split('-').map(Number);
+      return (best || ks[0]).split('-').map(Number);
+    };
+    /* pauzes uit de lestijden zelf: een gat van 10+ minuten tussen twee uren is een pauze (met tijden), en een uur dat
+       duidelijk langer is dan een les van 45 minuten heeft de etenspauze erin (bij school: het 5e uur, zie lesEnd) */
+    /* tijden van een uur: uit het rooster, of (heeft niemand les dat uur deze week) uit de lestijden van school */
+    const uurTijdOf = u => uurAB(u) || (LESTIJDEN.gewoon[u - 1] ? LESTIJDEN.gewoon[u - 1].split('-').map(toMin) : null);
+    const pauzeUren = [];
+    for (let u = 1; u < 12; u++) { const a = uurTijdOf(u), b = uurTijdOf(u + 1); if (a && b && b[0] - a[1] >= 10) pauzeUren.push(u); }
+    const breakAfter = u => {
+      const a = uurTijdOf(u), b = uurTijdOf(u + 1);
+      if (!a) return null;
+      if (b && b[0] - a[1] >= 10) { const n = pauzeUren.indexOf(u) + 1; return (n ? n + 'e pauze' : 'Pauze') + ', ' + hm(a[1]) + '–' + hm(b[0]); }
+      /* na de les zelf (45 min) tot het einde van het uur: bij school 12:10–12:20, 10 minuten */
+      if (lesEnd(a[0], a[1]) !== a[1]) { const e = lesEnd(a[0], a[1]); return 'Etenspauze, ' + hm(e) + '–' + hm(a[1]); }
+      return null;
+    };
+    /* verkorte lessen: een dag waarop de meeste lessen minstens 5 minuten korter zijn dan normaal voor dat uur */
+    const shortDay = d => {
+      let n = 0, kort = 0;
+      d.lessons.forEach(l => {
+        const u = parseInt(l.uur, 10), [a, b] = (l.tijd || '').split('-').map(toMin), ab = uurAB(u);
+        /* uitgevallen lessen tellen niet mee: die houdt Zermelo op de gewone tijd */
+        if (l.uitval || l.keuze || isNaN(u) || a == null || b == null || !ab) return;
+        n++;
+        if (b - a <= ab[1] - ab[0] - 5) kort++;
+      });
+      return n > 0 && kort * 2 > n;
+    };
+    /* de verkorte tijd van elk uur: uit de lessen die op een verkorte dag wel doorgaan, anders uit de lestijden van school */
+    const vkTijd = {};
+    days.forEach(d => {
+      if (!shortDay(d)) return;
+      d.lessons.forEach(l => {
+        const u = parseInt(l.uur, 10), [a, b] = (l.tijd || '').split('-').map(toMin);
+        if (!l.uitval && !isNaN(u) && a != null && b != null && !vkTijd[u]) vkTijd[u] = [a, b];
+      });
+    });
+    /* tijd van een les in de tabel. Een uitgevallen les op een verkorte dag houdt in Zermelo de gewone tijd; die zou dan
+       tussen de verkorte lessen op de verkeerde plek staan (achter een andere les, of na de les van het uur erna).
+       Daarom krijgt hij de verkorte tijd van zijn uur */
+    const tijdOp = (d, l) => {
+      const ab = (l.tijd || '').split('-').map(toMin), u = parseInt(l.uur, 10), n = uurAB(u);
+      if (!l.uitval || isNaN(u) || ab[0] == null || ab[1] == null || !n || ab[1] - ab[0] < n[1] - n[0] - 5 || !shortDay(d)) return ab;
+      if (vkTijd[u]) return vkTijd[u];
+      const v = LESTIJDEN.verkort[u - 1];
+      return v ? v.split('-').map(toMin) : ab;
+    };
+    /* verkorte tijd van een uur zonder les (voor lege vakjes bij het vergelijken) */
+    const vkOf = u => vkTijd[u] || (LESTIJDEN.verkort[u - 1] ? LESTIJDEN.verkort[u - 1].split('-').map(toMin) : null);
+    return { hm, uurAB, uurTijdOf, breakAfter, shortDay, tijdOp, vkOf };
+  }
+  /* vergelijken: langs elke dag een lijntje van het begin tot het einde van jouw dag (links, geel) en van de dag van de
+     ander (rechts, paars). Na placeShort: de verkorte vakjes staan dan al op hun plek */
+  function placeSpans(root) {
+    const wk = root.querySelector('.wk[data-spans]');
+    if (!wk) return;
+    wk.querySelectorAll('.spanbar, .daybg').forEach(e => e.remove());
+    let spans;
+    try { spans = JSON.parse(wk.dataset.spans); } catch (e) { return; }
+    const box = wk.getBoundingClientRect();
+    const rectOf = (di, u) => { const c = wk.querySelector(`[data-c="${di}:${u}"]`); return c ? c.getBoundingClientRect() : null; };
+    const add = (cls, left, top, w, h) => {
+      const el = document.createElement('div');
+      el.className = cls;
+      el.style.cssText = `left:${Math.round(left - box.left)}px;top:${Math.round(top - box.top)}px;width:${Math.round(w)}px;height:${Math.round(h)}px`;
+      wk.prepend(el);
+    };
+    /* achtergrond per dag: van het eerste tot het laatste vakje van die kolom, met ruimte links voor de lijntjes */
+    const head = wk.querySelectorAll('.wkh');
+    head.forEach((h, di) => {
+      const cells = [...wk.querySelectorAll(`[data-c^="${di}:"]`)].map(c => c.getBoundingClientRect());
+      if (!cells.length) return;
+      /* breedte uit de vakjes (de dagnaam is iets verschoven, zie .wk.cmpw .wkh), hoogte vanaf de dagnaam */
+      const hr = h.getBoundingClientRect(), left = Math.min(...cells.map(r => r.left)), right = Math.max(...cells.map(r => r.right));
+      const bottom = Math.max(...cells.map(r => r.bottom));
+      add('daybg' + (di % 2 ? ' alt' : ''), left - 12, hr.top - 6, right - left + 13, bottom - hr.top + 9);
+    });
+    /* de lijntjes: allebei links van de vakjes van die dag, eerst jij (geel), dan de ander (paars) */
+    spans.forEach(s => [['ik', s.ik, 10], ['hij', s.hij, 6]].forEach(([who, r, dx]) => {
+      if (!r) return;
+      const a = rectOf(s.di, r[0]), b = rectOf(s.di, r[1]);
+      if (!a || !b) return;
+      add('spanbar ' + who, a.left - dx, a.top, 3, b.bottom - a.top);
+    }));
+  }
+  function placeShort(root) {
+    const wk = (root || main).querySelector('.wk');
     if (!wk) return;
     /* eerst alles opmeten, dan schrijven (anders rekende de browser na elk vakje de hele tabel opnieuw uit) */
     /* need: hoogte van wat erin staat (vak, lokaal, tijd), zodat de tijd nooit wordt afgesneden */
     const need = cell => { const k = [...cell.children].filter(x => getComputedStyle(x).position !== 'absolute'); return k.reduce((s, x) => s + x.offsetHeight, 0) + 4; };
-    const todo = [...wk.querySelectorAll('.wkc[data-kort]')].map(cell => ({ cell, ka: +cell.dataset.ka, kb: +cell.dataset.kb, day: String(cell.dataset.les || '').split(':')[0], top: weekY(wk, +cell.dataset.ka), bottom: weekY(wk, +cell.dataset.kb, true), off: cell.offsetTop, min: need(cell) }))
+    const todo = [...wk.querySelectorAll('.wkc[data-kort]')].map(cell => ({ cell, ka: +cell.dataset.ka, kb: +cell.dataset.kb, day: String(cell.dataset.les || cell.dataset.ou || '').split(':')[0], top: weekY(wk, +cell.dataset.ka), bottom: weekY(wk, +cell.dataset.kb, true), off: cell.offsetTop, min: need(cell) }))
       .filter(t => t.top != null && t.bottom != null);
     if (!todo.length) return;
     /* alle verkorte vakjes even hoog, met overal dezelfde ruimte ertussen. Op tijd uitgerekend werden ze 33 tot 38 px,
@@ -4036,42 +4428,8 @@
       }).join('');
     };
     let html = nowCardHtml(days) + `<div class="seg">${[['dag', 'Dag'], ['week', 'Week']].map(([k, l]) => `<button class="${S.rView === k ? 'on' : ''}" data-rv="${k}">${l}</button>`).join('')}</div>`;
-    /* tijden per lesuur, links naast de tabel (de tijd die het vaakst bij dat uur hoort) */
-    const uurTijd = {};
-    days.forEach(d => d.lessons.forEach(l => {
-      const u = parseInt(l.uur, 10), [a, b] = (l.tijd || '').split('-').map(toMin);
-      if (isNaN(u) || a == null || b == null) return;
-      const k = a + '-' + b;
-      (uurTijd[u] = uurTijd[u] || {})[k] = ((uurTijd[u] || {})[k] || 0) + 1;
-    }));
-    const hm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
-    const uurAB = u => { const t = uurTijd[u]; return t ? Object.keys(t).sort((x, y) => t[y] - t[x])[0].split('-').map(Number) : null; };
-    /* pauzes uit de lestijden zelf: een gat van 10+ minuten tussen twee uren is een pauze (met tijden), en een uur dat
-       duidelijk langer is dan een les van 45 minuten heeft de etenspauze erin (bij school: het 5e uur, zie lesEnd) */
-    /* tijden van een uur: uit je rooster, of (heeft niemand les dat uur deze week) uit de lestijden van school */
-    const uurTijdOf = u => uurAB(u) || (LESTIJDEN.gewoon[u - 1] ? LESTIJDEN.gewoon[u - 1].split('-').map(toMin) : null);
-    const pauzeUren = [];
-    for (let u = 1; u < 12; u++) { const a = uurTijdOf(u), b = uurTijdOf(u + 1); if (a && b && b[0] - a[1] >= 10) pauzeUren.push(u); }
-    const breakAfter = u => {
-      const a = uurTijdOf(u), b = uurTijdOf(u + 1);
-      if (!a) return null;
-      if (b && b[0] - a[1] >= 10) { const n = pauzeUren.indexOf(u) + 1; return (n ? n + 'e pauze' : 'Pauze') + ', ' + hm(a[1]) + '–' + hm(b[0]); }
-      /* na de les zelf (45 min) tot het einde van het uur: bij school 12:10–12:20, 10 minuten */
-      if (lesEnd(a[0], a[1]) !== a[1]) { const e = lesEnd(a[0], a[1]); return 'Etenspauze, ' + hm(e) + '–' + hm(a[1]); }
-      return null;
-    };
-    /* verkorte lessen: een dag waarop de meeste lessen minstens 5 minuten korter zijn dan normaal voor dat uur */
-    const shortDay = d => {
-      let n = 0, kort = 0;
-      d.lessons.forEach(l => {
-        const u = parseInt(l.uur, 10), [a, b] = (l.tijd || '').split('-').map(toMin), ab = uurAB(u);
-        /* uitgevallen lessen tellen niet mee: die houdt Zermelo op de gewone tijd */
-        if (l.uitval || l.keuze || isNaN(u) || a == null || b == null || !ab) return;
-        n++;
-        if (b - a <= ab[1] - ab[0] - 5) kort++;
-      });
-      return n > 0 && kort * 2 > n;
-    };
+    /* tijden per lesuur, pauzes en verkorte dagen (zelfde berekening als bij het rooster van iemand anders) */
+    const { hm, uurAB, uurTijdOf, breakAfter, shortDay, tijdOp } = weekTimes(days);
     if (S.rView === 'week') {
       /* roostertabel: dagen naast elkaar, lesuren als rijen */
       const uren = [...new Set(days.flatMap(d => d.lessons.map(l => parseInt(l.uur, 10)).filter(u => !isNaN(u))))].sort((a, b) => a - b);
@@ -4097,7 +4455,7 @@
             return;
           }
           const isToday = sameDay(new Date(d.date), today);
-          const [a, b] = (l.tijd || '').split('-').map(toMin);
+          const [a, b] = tijdOp(d, l);
           const abN = uurAB(u), sd = shortDay(d);
           const now = isToday && a != null && b != null && nowMin >= a && nowMin < lesEnd(a, b); /* (tijdens de etenspauze is de les al voorbij) */
           /* verkorte les: het vakje is naar verhouding lager (bijv. 35 van de 50 minuten), en de begintijd staat erbij */
@@ -6122,19 +6480,21 @@
   render();
   /* cijfers staan al klaar uit het geheugen; opnieuw ophalen kan even wachten, zodat het rooster eerst het netwerk krijgt */
   if (S.tab === 'cijfers' || !S.grades) refreshGrades(); else setTimeout(refreshGrades, 1500);
-  /* voor het getalletje bij Meer; data sparen: hooguit eens per half uur opnieuw (bij Meer → vernieuwen altijd) */
-  setTimeout(() => {
-    if (S.abs) return;
-    const cached = ls.get('cp:abs', null);
-    if (cached && Date.now() - (ls.get('cp:absT', 0) || 0) < 30 * 60000) { S.abs = cached; updateNav(); }
-    else loadAbsenceBg();
-  }, 2500);
+  /* volgorde bij het openen: rooster (meteen), cijfers (1,5 s), huiswerk (2,5 s), docenten (3 s),
+     dan de volgende week alvast (op wifi) en als laatste een update. Absentie pas bij Meer */
   /* huiswerk van deze week op de achtergrond, voor het getalletje bij Huiswerk (op 4G/5G alleen als huiswerk daar mag) */
   setTimeout(() => {
     const key = S.hwMonday.getTime();
     if (S.tab === 'huiswerk' || S.fresh['hw' + key] || !hwAllowed()) return;
     refreshWeek('hw', key, S.hwMonday).then(updateNav);
-  }, 3500);
+  }, 2500);
+  /* absentie niet bij het openen: die wordt pas opgehaald als je naar Meer gaat (scheelt data en de rest laadt sneller) */
+  /* het rooster van volgende week alvast ophalen, alleen op wifi: vooruit vegen gaat dan zonder laadscherm */
+  setTimeout(() => {
+    try { if (Native && Native.onMobile && Native.onMobile()) return; } catch (e) {}
+    const next = addDays(defaultMonday(), 7), key = next.getTime();
+    if (!S.rooster[key] && !S.fresh['r' + key] && !recentlyFailed('r', key)) refreshWeek('r', key, next);
+  }, 6000);
   saveRules();
   if (curIcon() === 'glas') setIcon('zwartkaal'); /* het glas-icoon bestaat niet meer */
   /* allereerste keer openen: eerst kijken of er al een nieuwere versie is (een doorgestuurde APK kan oud zijn) */

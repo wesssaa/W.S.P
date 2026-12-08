@@ -6,7 +6,7 @@
         <item name="android:statusBarColor">@color/splash_bg_light</item>
         <item name="android:navigationBarColor">@color/splash_bg_light</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">#FFD34D</item>
+        <item name="android:colorAccent">#3DDC97</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg_light</item>
         <!-- de C.R.H-logo (een eigen plaatje, zodat Android niet een oud bewaard icoon laat zien) -->
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_crh_licht</item>

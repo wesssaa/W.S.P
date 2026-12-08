@@ -9,7 +9,8 @@ import WebKit
  */
 final class Bridge {
     static let marker = "__cijferapp__"
-    static let methods = ["vibrate", "open", "logout", "relogin", "setTheme", "getZermelo", "setZermelo", "zermeloSso",
+    static var lastGradesSeen: TimeInterval = 0
+    static let methods = ["vibrate", "open", "logout", "relogin", "setTheme", "setAccent", "gradesSeen", "getZermelo", "setZermelo", "zermeloSso",
                           "getAgenda", "appVersion", "getIcon", "setIcon", "getOwnReminders", "setOwnReminders", "setRemOwner",
                           "getSettings", "setSetting", "onMobile", "openNotifSettings", "testNotify", "devNotify",
                           "setHwRules", "setHwItems", "nextReminders", "setRoosterCache", "setWidgetLook", "fetchRelease", "installUpdate", "signExpiry", "devCrash"]
@@ -57,6 +58,13 @@ final class Bridge {
             let mode = s(0) == "dark" ? "dark" : "light"
             Prefs.theme = mode
             DispatchQueue.main.async { self.c?.applyTheme(mode) }
+        case "setAccent":
+            /* accentkleur voor de tekstcursor en de selectie-druppeltjes (tintColor van de WKWebView) */
+            let hex = s(0)
+            guard hex.count == 7, hex.hasPrefix("#"), let n = UInt32(hex.dropFirst(), radix: 16) else { break }
+            let col = UIColor(red: CGFloat((n >> 16) & 255) / 255, green: CGFloat((n >> 8) & 255) / 255,
+                              blue: CGFloat(n & 255) / 255, alpha: 1)
+            DispatchQueue.main.async { self.c?.web?.tintColor = col }
         case "getZermelo":
             return encode(["school": Prefs.string("zm_school"), "token": Prefs.string("zm_token"), "sso": Prefs.d.bool(forKey: "zm_sso")]
                 .jsonString)
@@ -106,8 +114,22 @@ final class Bridge {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { Checker.testNotify(type.isEmpty ? "grades" : type) }
         case "setHwRules":
             HomeworkReminders.setRules(s(0))
+        case "gradesSeen":
+            /* een cijfer is in de app geopend: de achtergrondcontrole moet het ook als bekend zien (anders later nog een
+               melding over een cijfer dat je al had gezien). Hooguit eens per halve minuut */
+            let t = Date().timeIntervalSince1970
+            if t - Bridge.lastGradesSeen >= 30 {
+                Bridge.lastGradesSeen = t
+                Task.detached { try? await Checker.gradesSeen() }
+            }
         case "setHwItems":
-            if let d = s(0).data(using: .utf8), let a = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] { HomeworkReminders.mergeItems(a) }
+            /* {from, to, items}: al het huiswerk van die week (wat er niet meer bij staat gaat eruit); een lijst: alleen toevoegen */
+            if let d = s(0).data(using: .utf8), let j = try? JSONSerialization.jsonObject(with: d) {
+                if let a = j as? [[String: Any]] { HomeworkReminders.mergeItems(a) }
+                else if let o = j as? [String: Any], let a = o["items"] as? [[String: Any]] {
+                    HomeworkReminders.mergeItems(a, from: (o["from"] as? NSNumber)?.doubleValue ?? 0, to: (o["to"] as? NSNumber)?.doubleValue ?? 0)
+                }
+            }
         case "nextReminders":
             return encode(HomeworkReminders.next())
         case "fetchRelease":

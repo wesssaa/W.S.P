@@ -6,7 +6,7 @@
         <item name="android:statusBarColor">@color/splash_bg_light</item>
         <item name="android:navigationBarColor">@color/splash_bg_light</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">#FFD34D</item>
+        <item name="android:colorAccent">#3DDC97</item>
     </style>
     <!-- zwart thema: donker opstartscherm met de W.S.P-munt (gekozen bij het starten, zodat er niks wit flitst) -->
     <style name="AppTheme.Dark">
@@ -15,4 +15,15 @@
         <item name="android:navigationBarColor">@color/splash_bg</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <!-- accentkleur van de gebruiker voor het systeem (o.a. het druppeltje onder de tekstcursor): dezelfde kleuren als
+         SWATCHES in app.js. Een eigen kleur krijgt de dichtstbijzijnde (MainActivity.accentStyle). -->
+    <style name="Accent0"><item name="android:colorAccent">#3DDC97</item><item name="android:colorControlActivated">#3DDC97</item></style>
+    <style name="Accent1"><item name="android:colorAccent">#FFD34D</item><item name="android:colorControlActivated">#FFD34D</item></style>
+    <style name="Accent2"><item name="android:colorAccent">#FF4D6D</item><item name="android:colorControlActivated">#FF4D6D</item></style>
+    <style name="Accent3"><item name="android:colorAccent">#FF8A3D</item><item name="android:colorControlActivated">#FF8A3D</item></style>
+    <style name="Accent4"><item name="android:colorAccent">#4DA3FF</item><item name="android:colorControlActivated">#4DA3FF</item></style>
+    <style name="Accent5"><item name="android:colorAccent">#B07CFF</item><item name="android:colorControlActivated">#B07CFF</item></style>
+    <style name="Accent6"><item name="android:colorAccent">#FFFFFF</item><item name="android:colorControlActivated">#FFFFFF</item></style>
+    <!-- wit in het lichte thema: donkergrijs (anders wit op wit) -->
+    <style name="Accent7"><item name="android:colorAccent">#6B6B6B</item><item name="android:colorControlActivated">#6B6B6B</item></style>
 </resources>
