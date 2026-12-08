@@ -40,19 +40,16 @@ public class MainActivity extends Activity {
         if (c == null) return;
         cover = null;
         if (!fade) { removeView(c); return; }
-        /* de app komt tevoorschijn in een cirkel die vanuit het logo groeit, alsof je de cirkel in gaat. De opstartlaag
-           wordt daarvoor eerst onder de app gezet (de WebView krijgt zo eerst twee beelden om zich te tekenen) */
-        /* pas beginnen als de app echt getekend klaarstaat onder het logo (anders hapert het eerste stuk, omdat het
-           eerste beeld van de app tegelijk met de animatie gemaakt wordt). Uiterlijk na 300 ms gaat hij toch, zodat
-           het opstarten altijd kort blijft */
+        /* het opstartscherm vervaagt en de app komt eronder tevoorschijn. Pas beginnen als de app echt getekend
+           klaarstaat onder het logo (anders zie je even een leeg scherm, of hapert het begin omdat het eerste beeld van
+           de app tegelijk gemaakt wordt). Uiterlijk na 300 ms gaat hij toch, zodat het opstarten altijd kort blijft */
         final boolean[] gestart = { false };
         Runnable go = () -> {
             if (gestart[0]) return;
             gestart[0] = true;
-            try { circleIn(c); } catch (Throwable t) {
-                c.animate().alpha(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator())
-                        .withEndAction(() -> removeView(c)).start();
-            }
+            /* withLayer: het vervagen gebeurt op de grafische chip, dus het blijft soepel als de app nog druk is */
+            c.animate().alpha(0f).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .withLayer().withEndAction(() -> removeView(c)).start();
         };
         try {
             web.postVisualStateCallback(1, new WebView.VisualStateCallback() {
@@ -60,59 +57,6 @@ public class MainActivity extends Activity {
             });
         } catch (Throwable t) { c.postDelayed(go, 50); }
         c.postDelayed(go, 300);
-    }
-
-    /* cirkel-overgang: in het opstartscherm (het logo) groeit vanuit het midden een gat, en door dat gat zie je de app.
-       Tegelijk zoomt het opstartscherm in (1 → 1,5), alsof je door het logo heen de app in gaat. Alleen de opstartlaag
-       beweegt: de app zelf (WebView) staat stil en is al getekend, dat blijft soepel */
-    void circleIn(android.view.View c) {
-        android.view.ViewGroup decor = (android.view.ViewGroup) getWindow().getDecorView();
-        int w = decor.getWidth(), h = decor.getHeight();
-        if (w == 0 || h == 0) throw new IllegalStateException("nog geen maat");
-        boolean light = !"dark".equals(GradeChecker.prefs(this).getString("ui_theme", "light"));
-        float dp = getResources().getDisplayMetrics().density;
-        float logo = 120 * dp; // het afgeronde vierkant van het logo
-        /* licht gemaakt: het opstartscherm met het logo-venster wordt één keer getekend, en daarna alleen nog vergroot
-           (net als het logo). Vergroten is een eigenschap van de laag die Android op de grafische chip doet: per beeldje
-           hoeft er niets opnieuw getekend te worden. De achtergrond is één kleur, dus dat die mee vergroot zie je niet */
-        Hole hole = new Hole(this, getColor(light ? R.color.splash_bg_light : R.color.splash_bg), logo);
-        android.view.View mark = new android.view.View(this) {
-            @Override public boolean hasOverlappingRendering() { return false; } // doorzichtig maken zonder extra laag
-        };
-        mark.setBackground(getDrawable(light ? R.drawable.splash_crh_licht : R.drawable.splash_crh_donker));
-        decor.addView(hole, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        decor.addView(mark, new android.widget.FrameLayout.LayoutParams(Math.round(288 * dp), Math.round(288 * dp), android.view.Gravity.CENTER));
-        /* pas weghalen als het logo-venster er staat (anders een beeld zonder opstartscherm: flits) */
-        hole.post(() -> removeView(c));
-        /* net groot genoeg dat ook de afgeronde hoeken buiten beeld zijn */
-        float k = 2.2f * (float) Math.hypot(w / 2f, h / 2f) / logo;
-        android.view.animation.Interpolator grow = new android.view.animation.PathInterpolator(0.75f, 0f, 0.25f, 1f);
-        /* eerst wordt het logo van binnen doorzichtig (de app verschijnt in de vorm van het logo), daarna groeit het
-           venster snel naar buiten tot het hele scherm de app is */
-        hole.animate().scaleX(k).scaleY(k).setDuration(720).setInterpolator(grow)
-                .withEndAction(() -> { removeView(hole); removeView(mark); }).start();
-        mark.animate().scaleX(k).scaleY(k).setDuration(720).setInterpolator(grow).start();
-        android.animation.ObjectAnimator fade = android.animation.ObjectAnimator.ofFloat(mark, "alpha", 1f, 0f);
-        fade.setDuration(300);
-        fade.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-        fade.start();
-    }
-
-    /* het opstartscherm (één kleur) met in het midden een venster in de vorm van het logo (afgerond vierkant).
-       Wordt maar één keer getekend; het groeien gaat door de hele laag te vergroten */
-    static class Hole extends android.view.View {
-        final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        final android.graphics.Path path = new android.graphics.Path();
-        final float logo;
-        Hole(android.content.Context ctx, int bg, float logo) { super(ctx); paint.setColor(bg); this.logo = logo; }
-        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            float cx = w / 2f, cy = h / 2f, s = logo / 2f;
-            path.reset();
-            path.setFillType(android.graphics.Path.FillType.EVEN_ODD); // het scherm min het vierkant = een gat
-            path.addRect(0, 0, w, h, android.graphics.Path.Direction.CW);
-            path.addRoundRect(cx - s, cy - s, cx + s, cy + s, logo * 0.223f, logo * 0.223f, android.graphics.Path.Direction.CW);
-        }
-        @Override protected void onDraw(android.graphics.Canvas cv) { cv.drawPath(path, paint); }
     }
 
     static void removeView(android.view.View v) {

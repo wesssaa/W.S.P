@@ -16,7 +16,6 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var ready = false // app.js draait
     private var pendingTab: String? // op een melding of de widget getikt voordat de app klaar was
     private var mark: UIImageView! // het logo van het opstartscherm
-    private var firstReveal = true // de logo-overgang alleen bij het openen; later (opnieuw laden) gewoon overvloeien
 
     override var preferredStatusBarStyle: UIStatusBarStyle { Prefs.theme == "dark" ? .lightContent : .darkContent }
 
@@ -170,7 +169,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {
         // alleen de foutpagina van de app zelf (hoofdvenster) mag opnieuw laten proberen, geen ingebedde pagina
-        if message.name == "cpRetry" { if message.frameInfo.isMainFrame { web.alpha = 0; start() }; return }
+        if message.name == "cpRetry" { if message.frameInfo.isMainFrame { shown += 1; web.alpha = 0; start() }; return }
         guard message.name == "cpReady", Self.isPortal(message.frameInfo.request.url ?? web.url) || web.url == Self.shellURL else { return }
         ready = true
         if let t = pendingTab { pendingTab = nil; js("window.__cpApp ? window.__cpApp.go('\(t)') : (window.__cpStartTab='\(t)')") }
@@ -183,81 +182,26 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             }
         }
         NSLog("C.R.H opstarttijd: %d ms tot de app klaar is", Int(Date().timeIntervalSince(AppDelegate.launched) * 1000))
-        // de eerste keer: de app komt tevoorschijn door het logo heen; daarna (opnieuw laden) zacht overvloeien
-        if firstReveal && web.alpha == 0 && mark.superview != nil && view.bounds.width > 0 {
-            firstReveal = false
-            logoReveal()
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
-                UIView.animate(withDuration: 0.22) { self.web.alpha = 1 }
-            }
-        }
+        // de app vloeit zacht over het opstartscherm heen (net als op Android). Pas als de pagina echt twee beeldjes
+        // getekend heeft (anders vervaagt het logo naar een leeg scherm); uiterlijk na 300 ms toch, zodat het kort blijft
+        let gen = shown
+        web.callAsyncJavaScript("await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
+                                arguments: [:], in: nil, in: .defaultClient) { [weak self] _ in self?.fadeIn(gen) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.fadeIn(gen) }
     }
 
-    /* zoals op Android: het opstartscherm krijgt een venster in de vorm van het logo (afgerond vierkant). Eerst wordt het
-       logo van binnen doorzichtig, zodat je de app in het logo ziet, daarna groeit dat venster tot het hele scherm.
-       Het gat is een masker dat iOS zelf animeert: dat blijft soepel, ook als de app net druk aan het opstarten is */
-    private func logoReveal() {
-        let b = view.bounds, c = CGPoint(x: b.midX, y: b.midY)
-        let side0 = mark.bounds.width * 358 / 640 // het vierkant in het logo-plaatje (358 van 640 pixels)
-        let side1 = 2.2 * hypot(b.width / 2, b.height / 2) // groot genoeg dat ook de afgeronde hoeken buiten beeld zijn
-        func path(_ s: CGFloat) -> CGPath {
-            let p = UIBezierPath(rect: b)
-            p.append(UIBezierPath(roundedRect: CGRect(x: c.x - s / 2, y: c.y - s / 2, width: s, height: s), cornerRadius: s * 0.223))
-            return p.cgPath
-        }
-        // achtergrond van het opstartscherm, met het gat, boven de app; het logo daar weer bovenop
-        let cover = UIView(frame: b)
-        cover.backgroundColor = view.backgroundColor
-        cover.isUserInteractionEnabled = false
-        let m = CAShapeLayer()
-        m.fillRule = .evenOdd
-        m.path = path(side0)
-        cover.layer.mask = m
-        view.addSubview(cover)
-        view.bringSubviewToFront(mark)
-        web.alpha = 1
-        // twee beeldjes wachten: dan heeft de app zich onder het logo getekend voordat het venster opengaat
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            let curve = CAMediaTimingFunction(controlPoints: 0.75, 0, 0.25, 1)
-            CATransaction.begin()
-            CATransaction.setCompletionBlock {
-                cover.removeFromSuperview()
-                // het logo terug achter de app, voor als hij later opnieuw moet laden
-                self.mark.layer.removeAllAnimations()
-                self.mark.transform = .identity
-                self.mark.alpha = 1
-                self.view.insertSubview(self.mark, belowSubview: self.web)
-            }
-            let a = CABasicAnimation(keyPath: "path")
-            a.fromValue = path(side0)
-            a.toValue = path(side1)
-            a.duration = 0.72
-            a.timingFunction = curve
-            m.path = path(side1)
-            m.add(a, forKey: "open")
-            // het logo groeit mee met het venster en wordt in het eerste stuk doorzichtig
-            let k = side1 / side0
-            let grow = CABasicAnimation(keyPath: "transform.scale")
-            grow.fromValue = 1
-            grow.toValue = k
-            grow.duration = 0.72
-            grow.timingFunction = curve
-            let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = 1
-            fade.toValue = 0
-            fade.duration = 0.3
-            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            self.mark.layer.opacity = 0
-            self.mark.layer.transform = CATransform3DMakeScale(k, k, 1)
-            self.mark.layer.add(grow, forKey: "grow")
-            self.mark.layer.add(fade, forKey: "fade")
-            CATransaction.commit()
-        }
+    private var shown = 0 // telt elke keer dat de app opnieuw verborgen wordt (nieuwe pagina, opnieuw proberen)
+    private var fadedIn = -1
+    private func fadeIn(_ gen: Int) {
+        // niet meer als er intussen een andere pagina laadt: die moet verborgen blijven tot hij zelf klaar is
+        guard gen == shown, fadedIn != gen else { return }
+        fadedIn = gen
+        UIView.animate(withDuration: 0.28, delay: 0, options: .curveEaseOut) { self.web.alpha = 1 }
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         currentURL = webView.url
+        shown += 1
         webView.layer.removeAllAnimations()
         webView.alpha = 0
     }
