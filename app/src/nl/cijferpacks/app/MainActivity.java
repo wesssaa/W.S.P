@@ -161,16 +161,8 @@ public class MainActivity extends Activity {
     }
 
     void start(Bundle state) {
-        /* app.js wordt niet meer hier ingelezen: de pagina laadt hem zelf (zie inject); alleen als dat mislukt lezen we hem alsnog */
-        try {
-            GradeChecker.createChannels(this);
-            GradeChecker.schedule(this);
-        } catch (Throwable t) {
-            CrashLog.write(this, "Meldingen instellen", t);
-        }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
-        }
+        /* app.js wordt niet meer hier ingelezen: de pagina laadt hem zelf (zie inject); alleen als dat mislukt lezen we hem alsnog.
+           Meldingen instellen gebeurt pas nadat de app begonnen is met laden (zie onderaan): dat hoeft niet vóór de app */
 
         // opstartscherm in het thema van de gebruiker: wit (standaard) of donker
         boolean light = !"dark".equals(GradeChecker.prefs(this).getString("ui_theme", "light"));
@@ -293,6 +285,8 @@ public class MainActivity extends Activity {
             void inject(WebView view) {
                 if (injected) return;
                 injected = true;
+                /* de lege startpagina heeft app.js al zelf (zie onderaan start) */
+                if (shellMode && shellScript && currentUrl != null && currentUrl.startsWith(SHELL_URL)) return;
                 String tab = getIntent().getStringExtra("tab");
                 if (shellMode) view.evaluateJavascript("window.__cpShell=true", null);
                 if (tab != null) {
@@ -303,9 +297,7 @@ public class MainActivity extends Activity {
                 // Vroeger gaven we de hele app.js (±320 KB) als tekst door met evaluateJavascript: dat hield het scherm
                 // ±90 ms vast tijdens het opstarten (schokkerig). Klaar: appReady() laat de app zien; mislukt: appFailed()
                 // en dan alsnog op de oude manier
-                long v = 0;
-                try { v = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime; } catch (Exception ignored) { }
-                view.evaluateJavascript("(function(){var s=document.createElement('script');s.src='/__ichthusplus/app.js?v=" + v + "';"
+                view.evaluateJavascript("(function(){var s=document.createElement('script');s.src='/__ichthusplus/app.js?v=" + appStamp() + "';"
                         + "s.onload=function(){CijferApp.appReady()};s.onerror=function(){CijferApp.appFailed()};"
                         + "(document.head||document.documentElement).appendChild(s);})()", null);
             }
@@ -333,10 +325,35 @@ public class MainActivity extends Activity {
         String ck = CookieManager.getInstance().getCookie(START_URL);
         if (ck != null && !ck.isEmpty()) {
             shellMode = true;
-            web.loadDataWithBaseURL(SHELL_URL, "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'></head><body></body></html>", "text/html", "utf-8", null);
+            /* app.js staat meteen in de lege pagina (defer: wordt meteen opgehaald, en draait zodra de pagina er is).
+               Vroeger werd hij pas toegevoegd als de pagina klaar was (inject): dat was een extra rondje */
+            String tab = getIntent().getStringExtra("tab");
+            String pre = "window.__cpShell=true;" + (tab != null ? "window.__cpStartTab='" + tab.replaceAll("[^a-z]", "") + "';" : "");
+            if (tab != null) getIntent().removeExtra("tab");
+            shellScript = true;
+            web.loadDataWithBaseURL(SHELL_URL, "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>"
+                    + "<script>" + pre + "</script><script defer src='/__ichthusplus/app.js?v=" + appStamp() + "' onload='CijferApp.appReady()' onerror='CijferApp.appFailed()'></script>"
+                    + "</head><body></body></html>", "text/html", "utf-8", null);
         } else {
             web.loadUrl(START_URL);
         }
+        /* meldingen instellen pas nu: de app is al aan het laden, dit hoeft daar niet op te wachten */
+        root.post(() -> {
+            try {
+                GradeChecker.createChannels(this);
+                GradeChecker.schedule(this);
+            } catch (Throwable t) {
+                CrashLog.write(this, "Meldingen instellen", t);
+            }
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+            }
+        });
+    }
+
+    boolean shellScript; // de lege startpagina heeft app.js al zelf    /* versie van de app (tijd van installeren/bijwerken): na een update haalt de pagina de nieuwe app.js op */
+    long appStamp() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime; } catch (Exception e) { return 0; }
     }
 
     /* de inlogpagina van Microsoft laten we zoals hij is: niets aanpassen of erin uitvoeren
