@@ -5383,16 +5383,26 @@
       const fading = card.classList.contains('in');
       card.classList.remove('in');
       const other = S.tab !== tab;
-      if (other) go(tab, false, true); /* zonder schuiven, anders meet het vak een scherm dat nog onderweg is */
+      if (other) {
+        go(tab, false, true); /* zonder schuiven, anders meet het vak een scherm dat nog onderweg is */
+        /* wel zichtbaar wisselen: het nieuwe scherm komt zacht op (alleen doorzichtigheid, dan klopt het meten) en de rand
+           van het vak trekt even samen */
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          try { main.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }); } catch (e) {}
+          try { hole.animate([{ outlineOffset: '14px', outlineColor: 'transparent' }, { outlineOffset: '2px' }], { duration: 340, easing: 'cubic-bezier(.2, .8, .2, 1)' }); } catch (e) {}
+        }
+      }
       let el = null;
       for (let t = 0; t < 100 && !ended && my === stepN && !(el = find()); t++) await wait(50); /* even wachten tot het geladen is (hooguit 5 s) */
       if (ended || my !== stepN) return;
       const tabBtn = sh.querySelector(`nav.tabs [data-tab="${tab}"]`);
       /* één stuk of meerdere stukken onder elkaar (dan het hele gebied eromheen uitlichten). Tijdens rustig scrollen
          rekenen we met de plek waar het stuk straks staat, zodat het vak meteen naar zijn eindplek gaat */
-      const els = el ? [].concat(el) : [];
+      let els = el ? [].concat(el) : [];
       let moving = false, target = main.scrollTop;
-      const area = () => { const dy = moving ? target - main.scrollTop : 0; return els.map(e => e.getBoundingClientRect()).reduce((u, b) => ({ left: Math.min(u.left, b.left), top: Math.min(u.top, b.top - dy), right: Math.max(u.right, b.right), bottom: Math.max(u.bottom, b.bottom - dy) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }); };
+      /* het scherm is intussen opnieuw getekend (bijv. absentie of cijfers net binnen): de nieuwe stukken opzoeken */
+      const fresh = () => { if (els.length && els.some(e => !e.isConnected)) { const f = find(); if (f) els = [].concat(f); } };
+      const area = () => { fresh(); const dy = moving ? target - main.scrollTop : 0; return els.map(e => e.getBoundingClientRect()).reduce((u, b) => ({ left: Math.min(u.left, b.left), top: Math.min(u.top, b.top - dy), right: Math.max(u.right, b.right), bottom: Math.max(u.bottom, b.bottom - dy) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }); };
       const [title, text] = TIPS[k];
       const html = `<div class="wsteps" aria-label="Stap ${i + 1} van ${TOUR.length}">${TOUR.map((_, n) => `<i class="${n < i ? 'done' : n === i ? 'on' : ''}"></i>`).join('')}</div>
         <div class="tip-h"><span class="tip-i">${i + 1}</span><b>${esc(title)}</b></div><p>${text}</p>
@@ -5445,7 +5455,7 @@
         moving = false;
         /* staat het stuk niet waar het hoort (scrollen te vroeg gestopt, of het scrollen hapert even en gaat daarna
            door): er meteen heen. 'instant' stopt ook een rustig scrollen dat nog bezig is. Hooguit een paar keer */
-        if (els.length && fixes < 4) {
+        if (els.length && fixes < 8) {
           const M = main.getBoundingClientRect();
           const want = Math.max(0, Math.min(main.scrollHeight - main.clientHeight, main.scrollTop + area().top - M.top - 10));
           if (Math.abs(want - main.scrollTop) > 4) { fixes++; target = want; main.scrollTo({ top: want, behavior: 'instant' }); }
@@ -5460,7 +5470,18 @@
       main.addEventListener('scroll', onScroll, { passive: true });
       main.addEventListener('scrollend', settle);
       const timers = [250, 500, 800, 1200].map(t => setTimeout(() => { if (performance.now() - lastScroll > 200) settle(); }, t));
-      unScroll = () => { main.removeEventListener('scroll', onScroll); main.removeEventListener('scrollend', settle); clearTimeout(quiet); timers.forEach(clearTimeout); if (raf) cancelAnimationFrame(raf); raf = 0; };
+      /* verschuift de pagina zonder dat er gescrold wordt (iets laadt later en duwt het stuk omlaag, of het scherm wordt
+         opnieuw getekend): opnieuw plaatsen, en zo nodig er weer heen scrollen */
+      const relayout = () => { if (my !== stepN || ended || performance.now() - lastScroll < 200) return; clearTimeout(quiet); quiet = setTimeout(settle, 60); };
+      let ro = null, mo = null;
+      try {
+        ro = new ResizeObserver(relayout);
+        const watch = () => { ro.disconnect(); if (main.firstElementChild) ro.observe(main.firstElementChild); els.forEach(e => e.isConnected && ro.observe(e)); };
+        watch();
+        mo = new MutationObserver(() => { fresh(); watch(); relayout(); });
+        mo.observe(main, { childList: true });
+      } catch (e) {}
+      unScroll = () => { main.removeEventListener('scroll', onScroll); main.removeEventListener('scrollend', settle); clearTimeout(quiet); timers.forEach(clearTimeout); if (raf) cancelAnimationFrame(raf); raf = 0; if (ro) ro.disconnect(); if (mo) mo.disconnect(); };
       /* de nieuwe tekst pas als het oude kaartje weg is (anders wisselt hij midden in het vervagen) */
       if (fading) await wait(Math.max(0, 150 - (performance.now() - t0)));
       if (ended || my !== stepN) return;
