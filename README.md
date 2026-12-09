@@ -15,14 +15,14 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 - **Alle cijfers per vak**, met je gemiddelde en rapportcijfer, per periode. Bij **Eind** zie je per vak ook de periodecijfers waar je eindcijfer van komt.
 - **Feitjes over je cijfers** bovenaan: je beste cijfer, je hoogste gemiddelde, hoeveel voldoendes (een V telt als voldoende) en meer. Elke keer dat je de app opent een ander; tik erop voor de hele lijst.
 - **SO-blokken** zoals in het portaal: één cijfer dat meetelt, tik erop en de losse SO's schuiven ernaast.
-- **Wat moet ik halen?** Rekent uit welk cijfer je nodig hebt voor een 5,5 of hoger, en welk rapportcijfer je nodig hebt voor je eindcijfer.
+- **Wat moet ik halen?** Rekent uit welk cijfer je nodig hebt voor een 5,5 of hoger (en wat je eindcijfer dan wordt), en welk rapportcijfer je nodig hebt voor je eindcijfer.
 - **Ga ik over?** Rekent met de overgangsnormen van school uit of je overgaat, in bespreking komt, of welk vak omhoog moet (klas 1 t/m 3).
 - **Eerdere jaren**: bekijk je cijfers van vorige leerjaren (worden pas opgehaald als je erop tikt).
 - **Toetsen van het jaar (PTO)** en **Mijn profiel**: een knop opent die pagina van de schoolwebsite in je browser (daar log je zelf in).
-- **Rooster uit Zermelo**, per dag of per week, met uitval en lokaalwijzigingen (en waar de les eerst was) en keuze-uren (met een slotje als inschrijven niet kan). Bovenaan zie je welke les nu bezig is en hoeveel minuten er nog over zijn. Een uur voor je eerste les ververst de app alles.
+- **Rooster uit Zermelo**, per dag of per week, met uitval en lokaalwijzigingen (en waar de les eerst was) en keuze-uren (met een slotje als inschrijven niet kan). Bovenaan zie je welke les nu bezig is en hoeveel minuten er nog over zijn. Een uur voor je eerste les ververst de app alles. Zermelo koppel je met je schoolaccount; de app houdt je daarna ingelogd.
 - **Vrije dagen en vakanties** uit de jaaragenda van school, met aftellen naar de volgende vakantie.
 - **Huiswerk** per week, afvinken, herinneringen per vak of per opdracht, en zelf huiswerk toevoegen dat de docent niet online heeft gezet. Een rood getalletje laat zien als er iets nieuws is.
-- **Rooster van iemand anders** bekijken: zoek op klas (bijv. h2c), docentcode of leerlingnummer, net als in Zermelo (als je school dat toestaat).
+- **Rooster van iemand anders** bekijken: zoek op klas (bijv. h2c), docentcode of leerlingnummer, net als in Zermelo (als je school dat toestaat), en leg het naast je eigen rooster om te zien wanneer jullie allebei vrij zijn.
 - **Eigen reminders**: typ waaraan je moet denken, kies de dag en tijd, eenmalig of herhalend (elke dag, om de zoveel dagen of weken). Je ziet ze ook in je rooster.
 - **Docenten**: tik op een docentcode (bijv. Stn) voor de naam en het e-mailadres.
 - **Widget** op je startscherm met je volgende les, het lokaal en of hij uitvalt.
@@ -34,7 +34,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 
 ## Installeren
 
-1. Download **`C.R.H-v….apk`** (bijv. `C.R.H-v2.8.6.apk`) bij de nieuwste [release](../../releases/latest) (of open de APK die je van iemand hebt gekregen).
+1. Download **`C.R.H-v….apk`** (bijv. `C.R.H-v2.8.8.apk`) bij de nieuwste [release](../../releases/latest) (of open de APK die je van iemand hebt gekregen).
 2. Open het bestand op je telefoon. Vraagt Android of je browser of WhatsApp apps mag installeren, tik dan op **Instellingen**, zet **Toestaan uit deze bron** aan en ga terug.
 3. Tik op **Installeren** en open C.R.H.
 
@@ -66,7 +66,7 @@ Zet bij Obtainium onder **Filter APKs by regular expression** (bij het toevoegen
 
 ## Privacy
 
-- Je logt in via de gewone schoolinlog (Microsoft). Op die pagina verbergt de app alleen het logo van school en zet hij een algemene voorbeeldtekst in het e-mailveld; wat je typt, leest hij niet. De app ziet en bewaart je wachtwoord niet; hij houdt je ingelogd met de inlogcookies van het portaal (tot 30 dagen) en de Zermelo-sleutel, in de afgeschermde opslag van de app. Uitloggen wist ze.
+- Je logt in via de gewone schoolinlog (Microsoft). Op die pagina verbergt de app alleen het logo van school en zet hij een algemene voorbeeldtekst in het e-mailveld; wat je typt, leest hij niet. De app ziet en bewaart je wachtwoord niet; hij houdt je ingelogd met de inlogcookies van het portaal (tot 30 dagen) en de Zermelo-sleutel, in de afgeschermde opslag van de app. Uitloggen wist ze. Koppel je Zermelo met je schoolaccount, dan kiest de app op de keuzepagina van Zermelo zelf voor WebApp en Ingelogd blijven.
 - Je cijfers, rooster, huiswerk, absentie, reminders en eigen huiswerk worden alleen op je eigen telefoon bewaard en nergens anders heen gestuurd.
 - Het rooster van een medeleerling of docent (en de lijst om in te zoeken) kun je alleen zien als je school dat in Zermelo toestaat; de app bewaart het niet.
 - Op de achtergrond kijkt de app in het portaal en Zermelo of er iets nieuw is: op wifi elk half uur, op 4G/5G elke 2,5 uur (alleen rooster en cijfers), een uur voor je eerste les, en 's nachts niet. Instelbaar bij Meer → Datagebruik.
