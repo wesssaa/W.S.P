@@ -56,6 +56,15 @@
   });
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  /* tekst uit een cel met de regels erin (een <br>, alinea, blok of lijstpunt wordt een nieuwe regel). textContent
+     plakt die anders aan elkaar ("LeerstofBestudeer …"); innerText helpt niet, want het document staat niet op het scherm */
+  const cellLines = el => {
+    if (!el) return '';
+    const c = el.cloneNode(true);
+    c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+    c.querySelectorAll('p, div, li, tr, h1, h2, h3, h4, h5, h6, ul, ol, table').forEach(b => { b.before('\n'); b.append('\n'); });
+    return c.textContent.split('\n').map(clean).filter(Boolean).join('\n');
+  };
   const toNum = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
   const LETTERS = { ZG: 9, G: 8, RV: 6, V: 6.5, M: 5.5, O: 4.5, ZO: 3.5 };
   const score = g => g.num != null ? g.num : (LETTERS[String(g.val).toUpperCase()] != null ? LETTERS[String(g.val).toUpperCase()] : 6);
@@ -566,8 +575,10 @@
     const wk = monday.getTime(), pending = hwPending();
     const here = new Set(items.map(it => it.id));
     Object.keys(pending).forEach(id => { if (pending[id] === wk && !here.has(id)) delete pending[id]; });
+    /* vergelijken zonder spaties en enters: oudere versies bewaarden de tekst zonder regels, dat is geen aanpassing */
+    const sameHw = (a, b) => String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, '');
     items.forEach(it => {
-      if (seen) it.badge = !(it.id in seen) ? 'NIEUW' : seen[it.id] !== it.huiswerk ? 'AANGEPAST' : '';
+      if (seen) it.badge = !(it.id in seen) ? 'NIEUW' : !sameHw(seen[it.id], it.huiswerk) ? 'AANGEPAST' : '';
       if (!it.badge && it.id in pending) it.badge = 'NIEUW'; /* nog niet bekeken: label blijft staan */
       if (it.badge) pending[it.id] = wk;
       if (it.id in next) delete next[it.id]; /* opnieuw achteraan, zodat de oudste bovenaan staan */
@@ -612,7 +623,7 @@
         const date = parseNlDate(txt(c.dat));
         const it = {
           vak: txt(c.vak), onderwerp: txt(c.ond), date: date ? date.getTime() : null, datum: txt(c.dat),
-          huiswerk: cell(c.hw) ? clean(cell(c.hw).innerText || cell(c.hw).textContent) : '',
+          huiswerk: cellLines(cell(c.hw)),
           docent: txt(c.doc), uur: txt(c.uur), gemaakt: /ja|✓|x/i.test(txt(c.gem)), toets: /ja/i.test(txt(c.toets))
         };
         it.id = [it.vak, it.datum, it.onderwerp].join('|');
@@ -629,6 +640,21 @@
     const nz = Native && Native.getZermelo ? JSON.parse(Native.getZermelo()) : null;
     if (nz && nz.token) { zm = { school: nz.school, token: nz.token, sso: !!nz.sso }; ls.set('cp:zermelo', zm); }
   } catch (e) {}
+  /* Zermelo schrijft wijzigingen als "Er is een wijziging bij docenten: coe,laa wordt laa." In gewone taal:
+     "Docent: Laa (was Coe, Laa)". Een lokaalwissel staat al bij het lokaal (was …): die zin dan weglaten */
+  function zmChange(desc, lokShown) {
+    const KIND = { docenten: ['Docent', cap], docent: ['Docent', cap], lokalen: ['Lokaal', x => x], lokaal: ['Lokaal', x => x], groepen: ['Groep', x => x], vakken: ['Vak', x => x.toUpperCase()] };
+    const list = (v, f) => v.split(/\s*,\s*/).filter(Boolean).map(f).join(', ');
+    return String(desc || '').split(/(?<=\.)\s+/).map(z => {
+      const m = /^\s*er is een wijziging bij (\w+):\s*(.*?)\s+wordt\s+(.*?)\s*\.?\s*$/i.exec(z);
+      if (!m) return clean(z);
+      const k = KIND[m[1].toLowerCase()];
+      if (k && k[0] === 'Lokaal' && lokShown) return '';
+      const [label, f] = k || [cap(m[1].toLowerCase()), x => x];
+      const nu = list(m[3], f), was = list(m[2], f);
+      return nu ? `${label}: ${nu} (was ${was || 'niemand'})` : `${label}: ${was} vervalt`;
+    }).filter(Boolean).join(' · ');
+  }
   const zmBase = () => 'https://' + zm.school + '.zportal.nl/api/v3';
   async function zermeloLink(school, code) {
     school = school.trim().toLowerCase().replace(/\.zportal\.nl.*$/, '').replace(/^https?:\/\//, '');
@@ -712,15 +738,13 @@
     let mon = defaultMonday();
     const close = () => p.remove();
     p.closePanel = close;
-    /* kop, weekbalk en onderaan een ✕ blijven staan; alleen het rooster zelf wisselt (en schuift mee bij vegen) */
+    /* kop (met Klaar) en weekbalk blijven staan; alleen het rooster zelf wisselt (en schuift mee bij vegen) */
     p.innerHTML = `<div class="panel-h"><h2 style="font-size:22px">${esc(name)}</h2><button class="btn" data-a="done">Klaar</button></div>
       <div class="weeknav"><button class="ibtn" data-d="-7" aria-label="Vorige week">‹</button><div class="lbl"></div><button class="ibtn" data-a="today" style="display:none;width:auto;padding:0 10px;font-size:13px;font-weight:700">Vandaag</button><button class="ibtn" data-d="7" aria-label="Volgende week">›</button></div>
       <div data-body></div>
-      <div class="cmpbar"><button class="cmpbtn" data-a="cmp" aria-pressed="false">Vergelijk met mij</button></div>
-      <button class="fold-x" data-a="x" aria-label="Rooster sluiten"><span aria-hidden="true">✕</span></button>`;
+      <div class="cmpbar"><button class="cmpbtn" data-a="cmp" aria-pressed="false">Vergelijk met mij</button></div>`;
     const body = p.querySelector('[data-body]'), lbl = p.querySelector('.weeknav .lbl');
     p.querySelector('[data-a=done]').onclick = close;
-    p.querySelector('[data-a=x]').onclick = close;
     /* vergelijken met je eigen rooster: blijft aan als je naar een andere week gaat */
     let cmpOn = false;
     const cmpBtn = p.querySelector('[data-a=cmp]');
@@ -816,6 +840,7 @@
         /* verkorte lessen op de juiste hoogte zetten (zoals in je eigen rooster), en "verkort ⓘ" toont de lestijden */
         placeShort(body);
         placeSpans(body);
+        body.querySelectorAll('.wk').forEach(w => { w.style.position = 'relative'; todayCol(w); });
         /* de volgende week alvast ophalen (alleen op wifi): vooruit vegen gaat dan zonder laadscherm */
         try { if (!(Native && Native.onMobile && Native.onMobile())) otherWeek(addDays(mon, 7)).catch(() => {}); } catch (e) {}
         if (soft) {
@@ -1093,7 +1118,7 @@
         uur: (() => { const s = a.startTimeSlotName != null ? String(a.startTimeSlotName) : a.startTimeSlot != null ? String(a.startTimeSlot) : ''; const n = parseInt(s.replace(/^\D+/, ''), 10); return isNaN(n) ? '' : String(n); })(),
         lokaal: lok, wasLokaal: was, vak: (a.subjects || []).join(', ') || (a.type === 'exam' ? 'toets' : a.type || ''),
         docent: (a.teachers || []).map(cap).join(', '), groep: (a.groups || []).join(', '),
-        uitval: !!a.cancelled, wijziging: a.cancelled && /vervalt/i.test(a.changeDescription || '') ? '' : clean(a.changeDescription || ''),
+        uitval: !!a.cancelled, wijziging: a.cancelled && /vervalt/i.test(a.changeDescription || '') ? '' : zmChange(a.changeDescription, !!was),
         lokaalAnders: !!a.locationChanged || !!was || /lokaal/i.test(a.changeDescription || ''), tijdAnders: !!(a.timeChanged || a.moved), nieuw: !!a.new, type: a.type || 'lesson',
         /* project (in Zermelo een activiteit met vak "proj", bijv. "Beroepenmarkt"): de naam staat in de opmerking */
         project: isProj(a), projNaam: isProj(a) ? clean(a.schedulerRemark || a.remark || '') : '',
@@ -2167,15 +2192,20 @@
   .nrow > b { font: 700 15px var(--f-display); }
   .dev-box { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
   .btn .aanb { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 16%, transparent); font: 700 9.5px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; }
-  .tour { position: absolute; inset: 0; z-index: 75; overflow: hidden; animation: tipfade .25s ease both; }
+  .tour { position: absolute; inset: 0; z-index: 75; overflow: hidden; }
+  /* meteen donker (nog voor het eerste vak er staat), zodat het begin niet hapert */
+  .tour.pre { background: rgba(0,0,0,.66); }
+  .tour.pre .tour-hole, .tour.pre .tour-ring { opacity: 0; }
   .tour.out { animation: tipfadeout .25s ease both; }
   /* (geen overgang op left/top/width/height: met de schaduw van 9999px moest het hele scherm elk beeld opnieuw getekend worden) */
-  .tour-hole { position: absolute; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(0,0,0,.66); outline: 2px solid var(--accent); outline-offset: 2px; pointer-events: none;
-    transition: left .42s cubic-bezier(.2, .8, .2, 1), top .42s cubic-bezier(.2, .8, .2, 1), width .42s cubic-bezier(.2, .8, .2, 1), height .42s cubic-bezier(.2, .8, .2, 1); }
-  @media (prefers-reduced-motion: reduce) { .tour-hole { transition: none; } }
-  .tour-ring { position: absolute; border-radius: 16px; box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); transition: left .35s ease, top .35s ease; pointer-events: none; animation: tourpulse 1.4s ease-in-out infinite; }
+  /* rondleiding: het uitgelichte vak verandert bij elke stap vloeiend van vorm en plek, ook naar een ander tabblad */
+  .tour-hole { position: absolute; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(0,0,0,.66); outline: 2px solid var(--accent); outline-offset: 2px; pointer-events: none; will-change: left, top, width, height;
+    transition: left .28s cubic-bezier(.2, .8, .2, 1), top .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1), height .28s cubic-bezier(.2, .8, .2, 1), opacity .16s ease; }
+  .tour-ring { position: absolute; border-radius: 16px; box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); transition: left .28s cubic-bezier(.2, .8, .2, 1), top .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1), opacity .16s ease; pointer-events: none; animation: tourpulse 1.4s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-ring { transition: none; } }
   @keyframes tourpulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent); } }
-  .tour-card { position: absolute; left: 12px; right: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.4); display: grid; gap: 10px; opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .25s; }
+  .tour-card { position: absolute; left: 12px; right: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.4); display: grid; gap: 10px; opacity: 0; transform: translateY(8px); transition: opacity .16s ease, transform .2s cubic-bezier(.2, .8, .2, 1); }
+  .tour-card .btn:active { transform: scale(.97); }
   .tour-card.in { opacity: 1; transform: none; }
   .tour-card .tip-h small { margin-left: auto; font: 600 11px var(--f-mono); color: var(--muted); }
   .tour-card p { margin: 0; color: var(--fg2, var(--fg)); font-size: 14.5px; line-height: 1.45; }
@@ -2217,6 +2247,9 @@
   .calc-out.need { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--fg); }
   .calc-out.need b { color: var(--accent-text); }
   .calc-out.imp { background: var(--red-bg); color: var(--red); }
+  .calc-eind { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; margin-top: 8px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); font-size: 13.5px; }
+  .calc-eind b { font: 800 24px/1 var(--f-display); font-variant-numeric: tabular-nums; color: var(--accent-text); }
+  .calc-eind small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
 
   /* bladen en vensters */
   .modal { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 50; padding: 16px; }
@@ -2764,7 +2797,7 @@
      (elk tabblad maar één keer in de lijst, het laatst bezochte achteraan, zodat terug niet heen en weer springt) */
   const tabHist = [];
   const histDrop = t => { const i = tabHist.indexOf(t); if (i >= 0) tabHist.splice(i, 1); };
-  function go(tab, back) {
+  function go(tab, back, still) {
     if (tab === 'packs') tab = 'cijfers'; /* oude naam (meldingen): nieuwe cijfers staan nu bij Cijfers */
     /* het huidige tabblad staat nooit in de lijst: het nieuwe eruit, het oude achteraan erbij */
     if (!back) { histDrop(tab); if (S.tab && S.tab !== tab) { histDrop(S.tab); tabHist.push(S.tab); } }
@@ -2772,7 +2805,7 @@
     if (tab === 'cijfers') S.ovPeriod = null; /* Cijfers opent altijd op de huidige periode */
     /* schuifovergang: het oude scherm schuift weg, het nieuwe komt van de kant van het tabblad binnen */
     const vis = visibleTabs(), from = vis.indexOf(S.tab), to = vis.indexOf(tab);
-    const slide = S.tab !== tab && from >= 0 && to >= 0 && main.firstElementChild && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const slide = !still && S.tab !== tab && from >= 0 && to >= 0 && main.firstElementChild && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     let ghost = null;
     if (slide) {
       ghost = document.createElement('div');
@@ -2785,6 +2818,7 @@
     }
     S.tab = tab;
     main.scrollTop = 0;
+    if (still) { const p = sh.querySelector('nav.tabs .tabpill'); if (p) p.classList.add('instant'); } /* het bolletje springt meteen mee */
     render();
     if (slide) {
       const dir = to > from ? 1 : -1, ease = 'cubic-bezier(.2, .8, .2, 1)', el = main; /* main zelf, want de inhoud kan tijdens het schuiven nog ververst worden */
@@ -3084,6 +3118,12 @@
     try { if (Native && Native.gradesSeen) Native.gradesSeen(); } catch (e) {}
   };
   const findGrade = id => allGrades().find(g => g.id === id);
+  /* geen gemiddelde van het portaal (bijv. alleen een testcijfer): zelf uitrekenen met de cijfers die meetellen */
+  const ownAvg = gs => {
+    const xs = gs.filter(g => g.num != null).map(g => ({ v: g.num, w: toNum(g.weging) == null ? 1 : toNum(g.weging) })).filter(x => x.w > 0);
+    const W = xs.reduce((a, x) => a + x.w, 0);
+    return W ? xs.reduce((a, x) => a + x.v * x.w, 0) / W : null;
+  };
 
   const pass = g => score(g) >= 5.5;
   const gradeClass = g => g.num == null && LETTERS[String(g.val).toUpperCase()] == null ? 'neutral' : pass(g) ? 'good' : 'bad';
@@ -3231,7 +3271,7 @@
         PILLS.forEach(([t], k) => later(() => {
           pills.insertAdjacentHTML('beforeend', `<span class="ub-pill">${esc(t)}</span>`);
           SND.tick();
-        }, 700 + k * 550));
+        }, 600 + k * 380)); /* alle drie (ook de datum) ruim op tijd helemaal zichtbaar, voordat het cijfer gaat rollen */
         later(spinReel, 2500);
       }
       /* cijfers rollen van links naar rechts voorbij, steeds langzamer, tot het echte cijfer in het midden stopt */
@@ -3570,7 +3610,7 @@
         const rg = per.rapport ? { val: per.rapport, num: toNum(per.rapport) } : null;
         const hid = store.init && gs.some(isNew) ? ' hide-new' : ''; /* gemiddelde en rapport verraden een nog niet geopend cijfer */
         return `<div class="card-box"><div class="vak-h"><div class="em">${emoji(s.afk)}</div>
-          <div class="nm"><b>${esc(s.name)}</b><span class="${hid}">${per.gem ? 'Gemiddeld ' + esc(dec(per.gem)) : 'Nog geen gemiddelde'}</span></div>
+          <div class="nm"><b>${esc(s.name)}</b><span class="${hid}">${per.gem ? 'Gemiddeld ' + esc(dec(per.gem)) : ownAvg(gs) != null ? 'Gemiddeld ' + dec(ownAvg(gs).toFixed(1)) : 'Nog geen gemiddelde'}</span></div>
           ${rg ? `<div class="rap${hid}"><div class="badge gc">${esc(dec(rg.val))}</div><span>Rapport</span></div>` : ''}</div>
           ${isEind ? eindParts(s, store.init && allGrades().some(g => g.afk === s.afk && isNew(g)) ? ' hide-new' : '') : ''}
           ${gs.length ? `<div class="chips">${gradeChips(gs)}</div>` : ''}
@@ -3684,13 +3724,27 @@
     else if (need <= 1) { big = '✓'; cls = 'safe'; verdict = `Je staat safe: zelfs met een 1 blijf je op ${dec(c.target.toFixed(1))} of hoger.`; }
     else if (need > 10) { big = '✗'; cls = 'imp'; verdict = `Niet meer haalbaar met één toets (je zou een ${dec(need.toFixed(1))} nodig hebben).`; }
     else { big = dec((Math.ceil(need * 10 - 1e-9) / 10).toFixed(1)); cls = 'need'; verdict = `minimaal nodig voor gemiddeld een ${dec(c.target.toFixed(1))}`; }
+    /* wat wordt dan je eindcijfer? (gemiddelde van de rapportcijfers per periode, afgerond op een heel getal; met deze
+       periode op je doel, of op je huidige gemiddelde als je toch al safe staat) */
+    let eindLine = '';
+    if (!none && !c.manual && data && data.periods.length > 2 && c.p !== data.last && need <= 10) {
+      const s = subs.find(x => x.afk === c.afk), rs = rOf(s), at = realPs.indexOf(c.p);
+      if (s && at >= 0) {
+        const pg = need <= 1 ? Sum / W : c.target;
+        const vals = rs.map((v, n) => n === at ? pg : v);
+        const known = vals.filter(v => v != null), avg = known.reduce((a, b) => a + b, 0) / known.length;
+        const parts = realPs.map((x, n) => 'periode ' + esc(x) + ' ' + (vals[n] == null ? 'nog niks' : dec(vals[n].toFixed(1)))).join(' · ');
+        eindLine = `<div class="calc-eind"><span>${need <= 1 ? 'Eindcijfer met je huidige gemiddelde' : 'Haal je dat, dan is je eindcijfer'}</span><b>${Math.round(avg)}</b>
+          <small>gemiddeld ${dec(avg.toFixed(2))}: ${parts}${known.length < realPs.length ? ' (zonder de periodes die nog niet bekend zijn)' : ''}</small></div>`;
+      }
+    }
     return `${top}
       <div class="muted small" style="margin:10px 0">${info}</div>
       <label class="lbl">Doel</label>
       <div class="seg" style="margin:6px 0 12px">${[5.5, 6, 6.5, 7, 7.5, 8].map(t => `<button class="${t === c.target ? 'on' : ''}" data-ct="${t}">${dec(t.toFixed(1))}</button>`).join('')}</div>
       <label class="lbl">Weging volgende toets</label>
       <div class="seg" style="margin:6px 0 12px">${[1, 2, 3, 4, 5].map(w => `<button class="${w === c.weight ? 'on' : ''}" data-cw="${w}">${w}×</button>`).join('')}</div>
-      <div class="calc-out ${cls}" data-calcout><b>${big}</b>${verdict}</div>`;
+      <div class="calc-out ${cls}" data-calcout><b>${big}</b>${verdict}</div>${eindLine}`;
   }
   /* ---------- "Ga ik over?": de overgangsnormen 2026-2027 van school (klas 1 t/m 3 van havo, vwo en vmbo) ----------
      Eindcijfer per vak = gemiddelde van de rapportcijfers, afgerond op een heel getal. Tekorten: 5 = 1, 4 = 2, 3 of lager = 3.
@@ -4242,6 +4296,17 @@
       });
     });
   }
+  /* zachte achtergrond achter de kolom van vandaag (eigen rooster en dat van iemand anders) */
+  function todayCol(wk) {
+    wk.querySelectorAll(':scope > .todaycol').forEach(el => el.remove());
+    const th = wk.querySelector('.wkh.today');
+    if (!th) return;
+    const last = [...wk.children].pop();
+    const col = document.createElement('div');
+    col.className = 'todaycol';
+    col.style.cssText = `left:${th.offsetLeft - 2}px;width:${th.offsetWidth + 4}px;top:${th.offsetTop - 4}px;height:${last.offsetTop + last.offsetHeight - th.offsetTop + 8}px`;
+    wk.prepend(col);
+  }
   function placeNowLine() {
     const n = now(), mins = n.getHours() * 60 + n.getMinutes();
     const wk = main.querySelector('.wk');
@@ -4253,13 +4318,7 @@
     if (wk && !th) return; /* vandaag staat niet in deze week */
     /* week: de tijdas links (verkorte vakjes staan daar ook op hun echte tijd); dag: de lessen zelf */
     const rows = [...box.querySelectorAll(wk ? '.wku[data-a]' : '.les[data-a]')];
-    if (wk) {
-      const last = [...wk.children].pop();
-      const col = document.createElement('div');
-      col.className = 'todaycol';
-      col.style.cssText = `left:${th.offsetLeft - 2}px;width:${th.offsetWidth + 4}px;top:${th.offsetTop - 4}px;height:${last.offsetTop + last.offsetHeight - th.offsetTop + 8}px`;
-      wk.prepend(col);
-    }
+    if (wk) todayCol(wk);
     if (!rows.length) return;
     let y = null;
     for (let i = 0; i < rows.length; i++) {
@@ -5281,18 +5340,19 @@
   }
   function startTour() {
     const ov = document.createElement('div');
-    ov.className = 'tour';
+    ov.className = 'tour pre';
     ov.innerHTML = '<div class="tour-hole"></div><div class="tour-ring"></div><div class="tour-card"></div>';
     app.appendChild(ov);
     const hole = ov.querySelector('.tour-hole'), ring = ov.querySelector('.tour-ring'), card = ov.querySelector('.tour-card');
     const wait = ms => new Promise(x => setTimeout(x, ms));
-    let i = 0, place = null;
+    let i = 0, place = null, stepN = 0, unScroll = () => {};
     const onTurn = () => { if (!ov.isConnected) { window.removeEventListener('resize', onTurn); return; } if (place) { place(); setTimeout(() => place && place(), 250); } };
     window.addEventListener('resize', onTurn);
     let ended = false;
     const finish = () => {
       if (ended) return;
       ended = true;
+      unScroll();
       window.removeEventListener('resize', onTurn);
       ls.set('cp:tourDone', 1);
       const seen = ls.get('cp:tips', {}) || {};
@@ -5313,57 +5373,105 @@
       if (t - logoTap < 500) { buzz(10); toast('Rondleiding overgeslagen'); finish(); }
       logoTap = t;
     });
+    /* reageert meteen op "Volgende": het uitgelichte vak verandert direct van vorm en plek naar het volgende stuk
+       (ook naar een ander tabblad), terwijl het kaartje wisselt. Geen wachttijden of donker scherm ertussen */
     const show = async () => {
       if (ended) return;
       const [k, tab, find] = TOUR[i];
-      /* eerst het oude kaartje laten verdwijnen, pas dan de nieuwe tekst (anders wisselde de tekst midden in het vervagen) */
-      if (card.classList.contains('in')) { card.classList.remove('in'); await wait(200); }
-      if (S.tab !== tab) { go(tab); await wait(450); }
+      const my = ++stepN; place = null; unScroll(); /* een oude stap die nog bezig is, stopt hiermee */
+      const t0 = performance.now();
+      const fading = card.classList.contains('in');
+      card.classList.remove('in');
+      const other = S.tab !== tab;
+      if (other) go(tab, false, true); /* zonder schuiven, anders meet het vak een scherm dat nog onderweg is */
       let el = null;
-      for (let t = 0; t < 25 && !(el = find()); t++) await wait(200); /* even wachten tot het geladen is */
+      for (let t = 0; t < 100 && !ended && my === stepN && !(el = find()); t++) await wait(50); /* even wachten tot het geladen is (hooguit 5 s) */
+      if (ended || my !== stepN) return;
       const tabBtn = sh.querySelector(`nav.tabs [data-tab="${tab}"]`);
-      /* één stuk of meerdere stukken onder elkaar (dan het hele gebied eromheen uitlichten) */
+      /* één stuk of meerdere stukken onder elkaar (dan het hele gebied eromheen uitlichten). Tijdens rustig scrollen
+         rekenen we met de plek waar het stuk straks staat, zodat het vak meteen naar zijn eindplek gaat */
       const els = el ? [].concat(el) : [];
-      const area = () => els.map(e => e.getBoundingClientRect()).reduce((u, b) => ({ left: Math.min(u.left, b.left), top: Math.min(u.top, b.top), right: Math.max(u.right, b.right), bottom: Math.max(u.bottom, b.bottom) }));
+      let moving = false, target = main.scrollTop;
+      const area = () => { const dy = moving ? target - main.scrollTop : 0; return els.map(e => e.getBoundingClientRect()).reduce((u, b) => ({ left: Math.min(u.left, b.left), top: Math.min(u.top, b.top - dy), right: Math.max(u.right, b.right), bottom: Math.max(u.bottom, b.bottom - dy) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }); };
       const [title, text] = TIPS[k];
-      /* eerst de uitleg vullen (dan weten we hoe hoog het kaartje is). Voortgang als streepjes bovenaan */
-      card.innerHTML = `<div class="wsteps" aria-label="Stap ${i + 1} van ${TOUR.length}">${TOUR.map((_, n) => `<i class="${n < i ? 'done' : n === i ? 'on' : ''}"></i>`).join('')}</div>
+      const html = `<div class="wsteps" aria-label="Stap ${i + 1} van ${TOUR.length}">${TOUR.map((_, n) => `<i class="${n < i ? 'done' : n === i ? 'on' : ''}"></i>`).join('')}</div>
         <div class="tip-h"><span class="tip-i">${i + 1}</span><b>${esc(title)}</b></div><p>${text}</p>
         <div class="tour-btns"><button class="btn" data-a="next">${i === TOUR.length - 1 ? 'Klaar' : 'Volgende'}</button></div>`;
-      /* het kaartje staat altijd op dezelfde plek: onderin, net boven de tabbalk. Het uitgelichte stuk komt erboven
-         (bovenaan het scherm), zodat het kaartje er nooit overheen valt */
+      /* hoe hoog het nieuwe kaartje wordt, al meten voordat de tekst erin staat (onzichtbare kopie), zodat het vak
+         meteen weet waar het moet stoppen */
+      const probe = card.cloneNode(false);
+      probe.className = 'tour-card'; probe.style.cssText = 'visibility:hidden;top:0;bottom:auto;transition:none';
+      probe.innerHTML = html; ov.appendChild(probe);
+      let cardH = probe.offsetHeight; probe.remove();
+      /* het kaartje staat altijd onderin, net boven de tabbalk; het uitgelichte stuk komt erboven */
       const nav = sh.querySelector('nav.tabs');
-      const dock = () => { const A = app.getBoundingClientRect(), n = nav ? nav.getBoundingClientRect() : { top: A.bottom }; card.style.top = ''; card.style.bottom = (A.bottom - n.top + 12) + 'px'; };
-      dock();
+      const navTop = () => nav ? nav.getBoundingClientRect().top : app.getBoundingClientRect().bottom;
+      const dock = () => { card.style.top = ''; card.style.bottom = (app.getBoundingClientRect().bottom - navTop() + 12) + 'px'; };
+      /* naar het stuk scrollen: op een ander tabblad meteen, binnen hetzelfde tabblad rustig */
       if (els.length) {
-        /* rustig naar het stuk scrollen (niet in één keer springen), en wachten tot het scrollen klaar is */
         const M = main.getBoundingClientRect();
-        const target = Math.max(0, Math.min(main.scrollHeight - main.clientHeight, main.scrollTop + area().top - M.top - 10)); /* bovenkant van het stuk net onder de kop */
+        target = Math.max(0, Math.min(main.scrollHeight - main.clientHeight, main.scrollTop + area().top - M.top - 10)); /* bovenkant van het stuk net onder de kop */
         if (Math.abs(target - main.scrollTop) > 2) {
-          main.scrollTo({ top: target, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-          for (let t = 0, last = -1; t < 30 && Math.abs(main.scrollTop - target) > 2; t++) { await wait(30); if (main.scrollTop === last) break; last = main.scrollTop; }
+          const smooth = !other && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+          main.scrollTo({ top: target, behavior: smooth ? 'smooth' : 'auto' });
+          moving = smooth;
         }
-        await wait(60);
       }
       /* uitlichten; opnieuw als de telefoon gedraaid wordt */
       place = () => {
         dock();
-        const A = app.getBoundingClientRect(), M = main.getBoundingClientRect(), C = card.getBoundingClientRect();
+        const A = app.getBoundingClientRect(), M = main.getBoundingClientRect();
         const u = els.length ? area() : M, r = { left: u.left, top: u.top, bottom: u.bottom, width: u.right - u.left };
-        /* het kaartje schuift nog 10px omhoog als het verschijnt: daar rekening mee houden */
-        const cardTop = C.top - (card.classList.contains('in') ? 0 : 10);
+        const cardTop = navTop() - 12 - cardH;
         const top = Math.max(r.top, M.top + 4) - 6, bottom = Math.min(r.bottom, M.bottom - 4, cardTop - 16) + 6;
         Object.assign(hole.style, { left: (r.left - A.left - 6) + 'px', top: (top - A.top) + 'px', width: (r.width + 12) + 'px', height: Math.max(40, bottom - top) + 'px' });
-        if (tabBtn) { const b = tabBtn.getBoundingClientRect(); Object.assign(ring.style, { left: (b.left - A.left) + 'px', top: (b.top - A.top) + 'px', width: b.width + 'px', height: b.height + 'px' }); }
+        /* ring om het tabblad, binnen de breedte van de app (ook met het kloppen erbij, 6px) */
+        if (tabBtn) { const b = tabBtn.getBoundingClientRect(), l = Math.max(b.left, A.left + 8), rt = Math.min(b.right, A.right - 8); Object.assign(ring.style, { left: (l - A.left) + 'px', top: (b.top - A.top) + 'px', width: Math.max(0, rt - l) + 'px', height: b.height + 'px' }); }
       };
-      /* de eerste keer staat het uitgelichte vak meteen op zijn plek; daarna schuift het naar het volgende stuk */
-      if (!hole.dataset.placed) { hole.style.transition = 'none'; place(); void hole.offsetWidth; hole.style.transition = ''; hole.dataset.placed = '1'; }
-      else place();
+      /* de eerste keer staat het vak meteen op zijn plek; daarna verandert het vloeiend van vorm en plek */
+      if (!hole.dataset.placed) {
+        [hole, ring].forEach(e => { e.style.transition = 'none'; });
+        place();
+        void hole.offsetWidth;
+        [hole, ring].forEach(e => { e.style.transition = ''; });
+        hole.dataset.placed = '1';
+        ov.classList.remove('pre');
+      } else place();
+      /* het vak volgt het scrollen tot het echt stilstaat, zodat het altijd op de echte plek staat (ook als het rustig
+         scrollen eerder stopt dan gepland of de pagina nog verschuift). Daarna nog een paar keer nakijken */
+      let raf = 0, quiet = 0, lastScroll = 0, fixes = 0;
+      const settle = () => {
+        if (my !== stepN || ended) return;
+        moving = false;
+        /* staat het stuk niet waar het hoort (scrollen te vroeg gestopt, of het scrollen hapert even en gaat daarna
+           door): er meteen heen. 'instant' stopt ook een rustig scrollen dat nog bezig is. Hooguit een paar keer */
+        if (els.length && fixes < 4) {
+          const M = main.getBoundingClientRect();
+          const want = Math.max(0, Math.min(main.scrollHeight - main.clientHeight, main.scrollTop + area().top - M.top - 10));
+          if (Math.abs(want - main.scrollTop) > 4) { fixes++; target = want; main.scrollTo({ top: want, behavior: 'instant' }); }
+        }
+        place();
+      };
+      const onScroll = () => {
+        lastScroll = performance.now();
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (my === stepN && !ended) place(); });
+        clearTimeout(quiet); quiet = setTimeout(settle, 220);
+      };
+      main.addEventListener('scroll', onScroll, { passive: true });
+      main.addEventListener('scrollend', settle);
+      const timers = [250, 500, 800, 1200].map(t => setTimeout(() => { if (performance.now() - lastScroll > 200) settle(); }, t));
+      unScroll = () => { main.removeEventListener('scroll', onScroll); main.removeEventListener('scrollend', settle); clearTimeout(quiet); timers.forEach(clearTimeout); if (raf) cancelAnimationFrame(raf); raf = 0; };
+      /* de nieuwe tekst pas als het oude kaartje weg is (anders wisselt hij midden in het vervagen) */
+      if (fading) await wait(Math.max(0, 150 - (performance.now() - t0)));
+      if (ended || my !== stepN) return;
+      card.innerHTML = html;
+      dock();
+      if (Math.abs(card.offsetHeight - cardH) > 1) { cardH = card.offsetHeight; place(); }
       card.classList.add('in');
       let busyNext = false;
       card.querySelector('[data-a=next]').onclick = () => { if (busyNext) return; busyNext = true; buzz(8); if (++i >= TOUR.length) finish(); else show(); };
     };
-    show();
+    requestAnimationFrame(() => requestAnimationFrame(show)); /* eerst het donker laten zien, dan pas het (zware) rooster openen */
   }
 
 
@@ -6226,7 +6334,7 @@
         const search = async () => {
           /* raw: met spaties (voor namen als "van der Steen"); q: zonder spaties (klas, code, nummer) */
           const raw = inp.value.trim().toLowerCase().replace(/\s+/g, ' '), q = raw.replace(/ /g, '');
-          if (!q) return;
+          if (!q) { searchNo++; out.innerHTML = ''; return; } /* leeg zoeken = lijst weer inklappen */
           const no = ++searchNo; /* alleen de laatste zoekopdracht mag de lijst tekenen */
           if (/^\d{3,}$/.test(q)) { out.innerHTML = ''; otherRooster(q, 'Leerling ' + q); return; }
           out.innerHTML = '<div class="spinner" style="margin:12px auto"></div>';
@@ -6241,12 +6349,16 @@
           if (inKlas.length) h += `<div class="setting-h sub">Klas ${esc(q.toUpperCase())} · ${inKlas.length} leerlingen</div>` + grid(inKlas.map(s => pill(s.nr, s.nr, 'Leerling ' + s.nr + ' · ' + s.klas.toUpperCase())).join(''));
           if (klassen.length) h += `<div class="setting-h sub">Klassen</div>` + grid(klassen.map(k => `<button class="btn ghost" data-zmklas="${esc(k)}" style="padding:10px 6px;font-size:14px">${esc(k.toUpperCase())}</button>`).join(''));
           if (docs.length) h += `<div class="setting-h sub">Docenten</div>` + docs.map(t => `<button class="linkbtn" data-zmu="${esc(t.code)}" data-zmn="${esc(t.name + ' (' + t.code.toUpperCase() + ')')}">${esc(t.code.toUpperCase())} · ${esc(t.name)} ›</button>`).join('');
-          out.innerHTML = h || '<p class="small muted" style="margin-top:8px">Niets gevonden. Typ een klas (bijv. h2c), een docentcode of een leerlingnummer.</p>';
+          /* inklappen: de lijst weer dichtdoen (en het zoekvak leeg) */
+          const fold = `<button class="linkbtn" data-zmclose style="border-bottom:0;padding-bottom:0;margin-top:6px;text-align:center;color:var(--muted);font-size:14px">Inklappen ⌃</button>`;
+          out.innerHTML = h ? h + fold : '<p class="small muted" style="margin-top:8px">Niets gevonden. Typ een klas (bijv. h2c), een docentcode of een leerlingnummer.</p>' + fold;
+          out.querySelectorAll('[data-zmclose]').forEach(b => { b.onclick = () => { searchNo++; out.innerHTML = ''; inp.value = ''; }; });
           out.querySelectorAll('[data-zmu]').forEach(b => { b.onclick = () => otherRooster(b.dataset.zmu, b.dataset.zmn); });
           out.querySelectorAll('[data-zmklas]').forEach(b => { b.onclick = () => { inp.value = b.dataset.zmklas; search(); }; });
         };
         zf.onclick = search;
         inp.onkeydown = e => { if (e.key === 'Enter') search(); };
+        inp.oninput = () => { if (!inp.value.trim()) { searchNo++; out.innerHTML = ''; } }; /* zoekvak leeggemaakt: lijst dicht */
       }
       const zon = main.querySelector('[data-a=zmon]');
       if (zon) zon.onclick = () => zermeloSheet();
