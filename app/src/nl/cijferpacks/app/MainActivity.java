@@ -1016,6 +1016,7 @@ public class MainActivity extends Activity {
         });
         final int[] empty = { 0 }; // hoe vaak achter elkaar we al in Zermelo zijn zonder sleutel
         final boolean[] retried = { false };
+        final boolean[] cleared = { false };
         Runnable poll = new Runnable() {
             @Override
             public void run() {
@@ -1036,8 +1037,13 @@ public class MainActivity extends Activity {
                             if (++empty[0] >= 16 && !retried[0] && away[0]) { retried[0] = true; rememberZermelo(zw); zw.loadUrl(url); }
                             return;
                         }
-                        // bij stil vernieuwen: alleen een andere sleutel dan we al hadden telt
-                        if (silent && token.equals(prev[0])) return;
+                        /* nog de oude (verlopen) sleutel van vorige keer: die telt niet, anders sloot het venster meteen
+                           (een flits) en vroeg de app daarna weer om in te loggen. Eén keer weggooien en opnieuw beginnen,
+                           dan logt Zermelo echt opnieuw in en komt er een nieuwe sleutel */
+                        if (token.equals(prev[0])) {
+                            if (!cleared[0]) { cleared[0] = true; zw.evaluateJavascript(ZM_CLEAR_JS, x -> { if (zermeloWeb == zw && !handled[0]) { rememberZermelo(zw); zw.loadUrl(url); } }); }
+                            return;
+                        }
                         handled[0] = true;
                         String school = host.substring(0, host.indexOf('.'));
                         closeZermelo(null);
@@ -1047,7 +1053,7 @@ public class MainActivity extends Activity {
                 zw.postDelayed(this, 250); // vaak kijken: dan sluit het venster meteen als je bent ingelogd
             }
         };
-        if (silent) prev[0] = GradeChecker.prefs(this).getString("zm_token", null);
+        prev[0] = GradeChecker.prefs(this).getString("zm_token", null);
         if (!silent) {
             root.addView(zw, new android.widget.FrameLayout.LayoutParams(-1, -1));
         } else {
@@ -1062,6 +1068,8 @@ public class MainActivity extends Activity {
     /* "Ingelogd blijven" van Zermelo alvast aanzetten. Zonder dat bewaart Zermelo zijn sleutel nergens (alleen zolang de
        pagina open is) en kan de app hem niet overnemen: dan bleef je in Zermelo hangen */
     static final String ZM_REMEMBER_JS = "try{localStorage.setItem('rememberMe','true')}catch(e){}";
+    static final String ZM_CLEAR_JS = "(function(){try{localStorage.removeItem('activeToken')}catch(e){}})()";
+
     static void rememberZermelo(WebView v) { v.evaluateJavascript(ZM_REMEMBER_JS, null); }
 
     /* het keuzescherm van Zermelo na het inloggen: "Ingelogd blijven" aan en dan op "WebApp" tikken (één keer per pagina) */

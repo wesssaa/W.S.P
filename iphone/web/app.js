@@ -2856,6 +2856,38 @@
      na het inloggen, terwijl het portaal de login nog afrondt) is nog geen uitloggen. Geen internet: niet zeker, dus nee */
   async function reallyLoggedOut() {
     if (DEMO) return true;
+    if (!(await outChecked())) return false;
+    /* uitgelogd bij het portaal, maar Microsoft weet vaak nog wie je bent: dan eerst onzichtbaar opnieuw inloggen.
+       Lukt dat, dan ben je dus niet (meer) uitgelogd en vraagt de app niets */
+    if (await silentRelogin()) { setTimeout(refreshNow, 0); return false; }
+    return true;
+  }
+  /* onzichtbaar opnieuw inloggen bij school: een verborgen pagina van het portaal volgt de doorverwijzing naar
+     Microsoft en terug. Vraagt Microsoft echt om je wachtwoord, dan lukt dit niet (die pagina mag niet verborgen
+     openen) en vraagt de app het je gewoon. Mislukt: 5 minuten niet opnieuw proberen */
+  let silentP = null, silentFailAt = 0;
+  function silentRelogin() {
+    if (DEMO || Date.now() - silentFailAt < 300000) return Promise.resolve(false);
+    if (silentP) return silentP;
+    return silentP = (async () => {
+      const f = document.createElement('iframe');
+      f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms'); /* geen allow-top-navigation: de app zelf blijft staan */
+      f.setAttribute('aria-hidden', 'true');
+      f.tabIndex = -1;
+      f.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+      f.src = P_CIJFERS;
+      document.body.appendChild(f);
+      try {
+        for (let i = 0; i < 24; i++) {
+          await new Promise(res => setTimeout(res, 500));
+          if (i >= 1 && !(await outOnce())) return true;
+        }
+        silentFailAt = Date.now();
+        return false;
+      } finally { f.remove(); setTimeout(() => { silentP = null; }, 0); }
+    })();
+  }
+  async function outChecked() {
     /* net na het inloggen rondt het portaal de login soms nog af: zegt de eerste keer "uitgelogd", dan na anderhalve
        seconde nog één keer kijken. Pas als het dan nog zo is, ben je echt uitgelogd */
     if (!(await outOnce())) return false;
@@ -2922,15 +2954,19 @@
   async function relogin() {
     if (reloginBusy) return;
     reloginBusy = true;
+    /* het navragen duurt soms een paar seconden: laten zien dat er iets gebeurt (anders leek de knop niets te doen) */
+    if (!DEMO) toast('Even kijken of je nog ingelogd bent…', 6000);
     const out = DEMO ? true : await reallyLoggedOut();
     reloginBusy = false;
     if (!out) {
       S.outCheck = { at: Date.now(), out: false, p: Promise.resolve(false) };
       schoolBack();
-      toast('Je bent al ingelogd bij school');
+      toast('Je bent weer ingelogd bij school');
       refreshCurrent(true);
       return;
     }
+    /* na het inloggen laadt de app opnieuw: dan terug naar het tabblad waar je was (niet naar het eerste tabblad) */
+    ls.set('cp:backTab', { tab: S.tab, at: Date.now() });
     if (Native) Native.relogin(); else location.href = P_CIJFERS;
   }
   /* weer ingelogd bij school (een aanvraag lukte of de controle zegt het): de vraag en het vakje "Uitgelogd bij school" weg */
@@ -6642,6 +6678,11 @@
   /* docenten pas na het opstarten ophalen, en alleen opnieuw tekenen als er echt een nieuwe lijst binnenkwam */
   setTimeout(() => { const before = docenten; loadDocenten().then(d => { if (d !== before && (S.tab === 'rooster' || S.tab === 'huiswerk') && !sh.querySelector('.modal, .panel, .ov')) render(); }).catch(() => {}); }, 3000);
   S.tab = visibleTabs()[0];
+  {
+    const b = ls.get('cp:backTab', null);
+    if (b) { try { localStorage.removeItem('cp:backTab'); } catch (e) {} }
+    if (b && Date.now() - b.at < 300000 && visibleTabs().includes(b.tab)) S.tab = b.tab;
+  }
   if (window.__cpStartTab) { S.tab = window.__cpStartTab === 'packs' ? 'cijfers' : window.__cpStartTab; window.__cpStartTab = null; }
   render();
   /* cijfers staan al klaar uit het geheugen; opnieuw ophalen kan even wachten, zodat het rooster eerst het netwerk krijgt */

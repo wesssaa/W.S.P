@@ -20,6 +20,7 @@ final class ZermeloLogin: NSObject, WKNavigationDelegate {
     private var box: UIView?
     private var timer: Timer?
     private var handled = false
+    private var cleared = false // de oude sleutel al één keer weggegooid
     private let prev: String?
     var visible: Bool { box != nil && !silent }
 
@@ -34,7 +35,7 @@ final class ZermeloLogin: NSObject, WKNavigationDelegate {
         self.host = host
         self.url = url
         self.silent = silent
-        prev = silent ? Prefs.string("zm_token") : nil
+        prev = Prefs.string("zm_token")
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .default() // dezelfde inlog als het portaal (Microsoft), dus vaak meteen klaar
         // ook hier: op de inlogpagina van Microsoft geen logo van school en de algemene voorbeeldtekst
@@ -122,8 +123,18 @@ final class ZermeloLogin: NSObject, WKNavigationDelegate {
             guard let self = self, !self.handled, self.host?.zermelo === self else { return }
             let token = (res as? String ?? "").trimmingCharacters(in: .whitespaces)
             guard token.range(of: "^[A-Za-z0-9._-]{10,}$", options: .regularExpression) != nil else { return }
-            // bij stil vernieuwen: alleen een andere sleutel dan we al hadden telt
-            if self.silent && token == self.prev { return }
+            // nog de oude (verlopen) sleutel van vorige keer: die telt niet, anders sloot het venster meteen (een flits) en
+            // vroeg de app daarna weer om in te loggen. Eén keer weggooien en opnieuw beginnen, dan komt er een nieuwe sleutel
+            if token == self.prev {
+                if !self.cleared {
+                    self.cleared = true
+                    self.web.evaluateJavaScript("try{localStorage.removeItem('activeToken')}catch(e){}") { [weak self] _, _ in
+                        guard let self = self, !self.handled, self.host?.zermelo === self else { return }
+                        self.web.load(URLRequest(url: self.url))
+                    }
+                }
+                return
+            }
             self.handled = true
             let school = String(h.prefix(while: { $0 != "." }))
             self.close(nil)
