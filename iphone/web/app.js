@@ -166,7 +166,7 @@
     /* ook een eerdere "uitgelogd" uit de controle telt niet meer, en een vraag die nog onderweg is gaat niet meer open.
        Pas hier, na de controle hierboven: een pagina "sessie verlopen" (ook gewoon 200) is geen bewijs dat je ingelogd bent */
     if (mustHave || doc.querySelector('.wp3-portal-main, .main-content')) {
-      S.okAt = Date.now();
+      S.okAt = Date.now(); S.wantLogin = 0; /* weer ingelogd: een tik op de melding hoeft niet meer naar het inlogscherm */
       if (S.outCheck && S.outCheck.out) S.outCheck = null;
       if (S.schoolOut || sh.querySelector('.modal.relog')) setTimeout(schoolBack, 0); else S.schoolOut = false;
     }
@@ -2799,6 +2799,8 @@
   const histDrop = t => { const i = tabHist.indexOf(t); if (i >= 0) tabHist.splice(i, 1); };
   function go(tab, back, still) {
     if (tab === 'packs') tab = 'cijfers'; /* oude naam (meldingen): nieuwe cijfers staan nu bij Cijfers */
+    /* getikt op de melding "Uitgelogd bij school": naar Cijfers, en is het echt zo, dan meteen het inlogscherm (geen extra vraag) */
+    if (tab === 'login') { tab = 'cijfers'; S.wantLogin = Date.now(); S.loginAsked = false; sh.querySelectorAll('.modal.relog').forEach(m => m.remove()); if (!DEMO) refreshGrades(true); }
     /* het huidige tabblad staat nooit in de lijst: het nieuwe eruit, het oude achteraan erbij */
     if (!back) { histDrop(tab); if (S.tab && S.tab !== tab) { histDrop(S.tab); tabHist.push(S.tab); } }
     app.classList.remove('immersive');
@@ -2865,9 +2867,10 @@
   /* onzichtbaar opnieuw inloggen bij school: een verborgen pagina van het portaal volgt de doorverwijzing naar
      Microsoft en terug. Vraagt Microsoft echt om je wachtwoord, dan lukt dit niet (die pagina mag niet verborgen
      openen) en vraagt de app het je gewoon. Mislukt: 5 minuten niet opnieuw proberen */
-  let silentP = null, silentFailAt = 0;
+  let silentP = null, silentFailAt = 0, silentOkAt = 0;
   function silentRelogin() {
-    if (DEMO || Date.now() - silentFailAt < 300000) return Promise.resolve(false);
+    /* net nog gelukt en toch weer uitgelogd: niet steeds opnieuw proberen, dan gewoon vragen */
+    if (DEMO || Date.now() - silentFailAt < 300000 || Date.now() - silentOkAt < 60000) return Promise.resolve(false);
     if (silentP) return silentP;
     return silentP = (async () => {
       const f = document.createElement('iframe');
@@ -2875,12 +2878,23 @@
       f.setAttribute('aria-hidden', 'true');
       f.tabIndex = -1;
       f.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+      /* blijft de verborgen pagina stil op een pagina van Microsoft staan (die vraagt dus je wachtwoord), dan meteen
+         opgeven in plaats van 12 seconden te wachten: zo komt het inlogscherm snel */
+      let lastLoad = 0;
+      f.onload = () => { lastLoad = Date.now(); };
       f.src = P_CIJFERS;
       document.body.appendChild(f);
+      /* gelukt = de verborgen pagina staat echt op een pagina van het portaal (niet op een foutpagina of bij Microsoft) */
+      const onPortal = () => { try { const d = f.contentDocument; return !!(d && f.contentWindow.location.hostname === HOST && d.querySelector('.wp3-portal-main, .main-content')); } catch (e) { return false; } };
       try {
         for (let i = 0; i < 24; i++) {
           await new Promise(res => setTimeout(res, 500));
-          if (i >= 1 && !(await outOnce())) return true;
+          if (onPortal() && !(await outOnce())) { silentOkAt = Date.now(); return true; }
+          /* 4 s niets meer geladen en niet op het portaal: nog één keer navragen (traag internet), anders opgeven */
+          if (lastLoad && !onPortal() && Date.now() - lastLoad > 4000) {
+            if (!(await outOnce())) { silentOkAt = Date.now(); return true; }
+            break;
+          }
         }
         silentFailAt = Date.now();
         return false;
@@ -2928,7 +2942,7 @@
     app.classList.remove('immersive');
     const tab = S.tab, c = S.outCheck, fresh = c && c.out !== undefined && Date.now() - c.at < 60000;
     if (!fresh) {
-      main.innerHTML = loading('Even kijken…');
+      main.innerHTML = loading();
       checkOut().then(out => {
         if (S.tab !== tab) return;
         if (out) loginScreen();
@@ -2954,9 +2968,11 @@
   async function relogin() {
     if (reloginBusy) return;
     reloginBusy = true;
-    /* het navragen duurt soms een paar seconden: laten zien dat er iets gebeurt (anders leek de knop niets te doen) */
-    if (!DEMO) toast('Even kijken of je nog ingelogd bent…', 6000);
-    const out = DEMO ? true : await reallyLoggedOut();
+    S.reloginAt = Date.now();
+    /* net (binnen een minuut) vastgesteld dat je uitgelogd bent: meteen naar het inlogscherm, niet nog eens navragen */
+    const c = S.outCheck, known = c && c.out === true && Date.now() - c.at < 60000;
+    if (!DEMO && !known) toast('Inloggen…', 6000); /* dit kan een paar seconden duren: laten zien dat de knop iets doet */
+    const out = DEMO || known ? true : await reallyLoggedOut();
     reloginBusy = false;
     if (!out) {
       S.outCheck = { at: Date.now(), out: false, p: Promise.resolve(false) };
@@ -2979,7 +2995,12 @@
   /* Twee aparte logins, elk met een eigen vraag om opnieuw in te loggen:
      - uitgelogd bij het leerlingportaal (school): alleen daar opnieuw inloggen; Zermelo blijft gekoppeld
      - uitgelogd bij Zermelo: alleen bij Zermelo opnieuw inloggen; de login bij school blijft staan */
-  function loggedOut() { setTimeout(promptLogin, 0); return new Error('login'); }
+  function loggedOut() {
+    /* het portaal zegt nu "uitgelogd": een eerder antwoord "toch ingelogd" telt dan niet meer */
+    if (S.outCheck && S.outCheck.out === false) S.outCheck = null;
+    setTimeout(promptLogin, 0);
+    return new Error('login');
+  }
   function reloginSheet(cls, title, text, btn, onLogin) {
     const m = document.createElement('div');
     m.className = 'modal ' + cls;
@@ -2998,12 +3019,23 @@
     /* eerst navragen of je echt bent uitgelogd (geen vals alarm, bijv. net na het inloggen). Lukte er intussen een
        gewone aanvraag bij het portaal, dan ben je dus wel ingelogd: niet vragen */
     const asked = Date.now();
-    if (!sim && (!(await checkOut()) || (S.okAt || 0) >= asked)) { S.loginAsked = false; S.schoolOut = false; return; }
+    if (!sim && (!(await checkOut()) || (S.okAt || 0) >= asked)) {
+      S.loginAsked = false; S.schoolOut = false; S.wantLogin = 0;
+      /* toch niet uitgelogd: Cijfers niet laten wachten op een controle die al klaar is */
+      if (S.tab === 'cijfers' && !S.packBusy && S.gradesErr && S.gradesErr.message === 'login') render();
+      return;
+    }
     S.schoolOut = true;
+    /* pas nu (zeker uitgelogd) het vakje "Uitgelogd bij school" laten zien; daarvoor zie je gewoon je laatste gegevens */
+    if (needsSchool(S.tab) && !(S.tab === 'cijfers' && S.packBusy) && !main.querySelector('.center [data-a=login]')) render();
+    /* je tikte al op de melding "Tik om opnieuw in te loggen": dan meteen inloggen, geen vraag ertussen */
+    if (!sim && S.wantLogin && Date.now() - S.wantLogin < 120000) { S.wantLogin = 0; S.loginAsked = false; relogin(); return; }
     /* alleen vragen op een tabblad dat de schoollogin nodig heeft (Huiswerk, Cijfers, en het rooster als het van het
        portaal komt). Elders (bijv. het Zermelo-rooster) nog niet: dan vraagt go() het zodra je zo'n tabblad opent */
     if (!needsSchool(S.tab)) { S.loginAsked = false; return; }
     if (sh.querySelector('.modal.relog') || main.querySelector('.center [data-a=login]')) return;
+    /* intussen al naar het inlogscherm gegaan (bijv. na een tik op de melding): geen vraag meer */
+    if (Date.now() - (S.reloginAt || 0) < 15000) { S.loginAsked = false; return; }
     reloginSheet('relog', 'Opnieuw inloggen bij school',
       'Je bent uitgelogd bij het leerlingportaal. Log opnieuw in om je cijfers en huiswerk bij te werken.' + (zm ? ' Je Zermelo-rooster blijft gewoon gekoppeld.' : ''),
       'Inloggen', relogin);
@@ -3024,10 +3056,14 @@
   /* tabbladen die de schoollogin (leerlingportaal) nodig hebben: Huiswerk en Cijfers, en het rooster alleen als het niet
      uit Zermelo komt (geen koppeling, of uitgelogd bij Zermelo: dan toont de app het rooster van het portaal) */
   function needsSchool(tab) { return tab === 'huiswerk' || tab === 'cijfers' || (tab === 'rooster' && (!zm || S.zmNeedLogin)); }
+  const schoolBar = () => `<button class="outbar" data-a="relogschool"><b>Uitgelogd bij school</b><span>Tik om opnieuw in te loggen ›</span></button>`;
+  /* Cijfers kon niet bijwerken omdat het portaal "uitgelogd" zei: echt uitgelogd = het vakje; nog aan het nakijken =
+     niets (je ziet je laatste cijfers); nagekeken en toch ingelogd = een gewone melding dat bijwerken niet lukte */
+  const gradesLoginNote = () => S.schoolOut ? schoolBar() : S.outCheck && S.outCheck.out === false ? errBox('Je cijfers konden net niet worden bijgewerkt. Probeer het zo opnieuw.') : '';
   function outBar() {
     let h = '';
     if ((zm || DEMO) && S.zmNeedLogin) h +=`<button class="outbar" data-a="relogzm"><b>Uitgelogd bij Zermelo</b><span>Tik om opnieuw in te loggen ›</span></button>`;
-    if (S.schoolOut && needsSchool(S.tab)) h += `<button class="outbar" data-a="relogschool"><b>Uitgelogd bij school</b><span>Tik om opnieuw in te loggen ›</span></button>`;
+    if (S.schoolOut && needsSchool(S.tab)) h += schoolBar();
     return h;
   }
   function errBox(e) { return `<div class="err">${esc(e && e.message ? e.message : e)}</div>`; }
@@ -3599,7 +3635,8 @@
     setHeader('Cijfers');
     const data = S.grades;
     if (!data) {
-      const msg = S.gradesErr ? errBox(S.gradesErr.message === 'login' ? 'Je bent uitgelogd. Log opnieuw in om je cijfers te zien.' : S.gradesErr) : `<div class="center" style="min-height:auto"><div class="spinner"></div><p class="muted">Cijfers ophalen…</p></div>`;
+      const isLogin = S.gradesErr && S.gradesErr.message === 'login';
+      const msg = S.gradesErr && !isLogin ? errBox(S.gradesErr) : isLogin && gradesLoginNote() ? gradesLoginNote() : `<div class="center" style="min-height:auto"><div class="spinner"></div><p class="muted">Cijfers ophalen…</p></div>`;
       main.innerHTML = `<div class="pad">${msg}${calcEntry()}</div>`;
       main.querySelector('[data-a=calc]').onclick = openCalc;
       return;
@@ -3641,7 +3678,7 @@
         <p class="small muted facts-note">Wisselt elke keer dat je de app opent en elke 10 minuten. Tik op een regel om die bovenaan te zetten.</p>
       </div></div></div>` : ''}
       ${calcEntry()}
-      ${S.gradesErr ? errBox(S.gradesErr.message === 'login' ? 'Je bent uitgelogd. Dit zijn de laatst opgehaalde cijfers.' : S.gradesErr) : ''}
+      ${S.gradesErr ? (S.gradesErr.message === 'login' ? gradesLoginNote() : errBox(S.gradesErr)) : ''}
       ${withGrades.map(({ s, gs, per }) => {
         const rg = per.rapport ? { val: per.rapport, num: toNum(per.rapport) } : null;
         const hid = store.init && gs.some(isNew) ? ' hide-new' : ''; /* gemiddelde en rapport verraden een nog niet geopend cijfer */
@@ -6672,7 +6709,7 @@
     placeNowLine();
   }, 60000);
 
-  window.__cpApp = { refresh: () => refreshGrades(true), go: t => { if (t === 'packs' || TABS.some(x => x.k === t)) go(t); }, today: () => { goToday(); render(); },
+  window.__cpApp = { refresh: () => refreshGrades(true), go: t => { if (t === 'packs' || t === 'login' || TABS.some(x => x.k === t)) go(t); }, today: () => { goToday(); render(); },
     subjects: () => (S.grades ? S.grades.subjects : []), docVak: code => docenten && docenten.vakken[code] };
   /* docentenlijst op de achtergrond verversen; daarna kloppen namen in rooster en huiswerk */
   /* docenten pas na het opstarten ophalen, en alleen opnieuw tekenen als er echt een nieuwe lijst binnenkwam */
@@ -6683,7 +6720,11 @@
     if (b) { try { localStorage.removeItem('cp:backTab'); } catch (e) {} }
     if (b && Date.now() - b.at < 300000 && visibleTabs().includes(b.tab)) S.tab = b.tab;
   }
-  if (window.__cpStartTab) { S.tab = window.__cpStartTab === 'packs' ? 'cijfers' : window.__cpStartTab; window.__cpStartTab = null; }
+  if (window.__cpStartTab) {
+    if (window.__cpStartTab === 'login') S.wantLogin = Date.now();
+    S.tab = window.__cpStartTab === 'packs' || window.__cpStartTab === 'login' ? 'cijfers' : window.__cpStartTab;
+    window.__cpStartTab = null;
+  }
   render();
   /* cijfers staan al klaar uit het geheugen; opnieuw ophalen kan even wachten, zodat het rooster eerst het netwerk krijgt */
   if (S.tab === 'cijfers' || !S.grades) refreshGrades(); else setTimeout(refreshGrades, 1500);

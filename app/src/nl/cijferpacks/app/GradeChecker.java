@@ -192,7 +192,7 @@ public class GradeChecker {
         if (!on(ctx, "n_grades") && !on(ctx, "n_hw")) return;
         sp.edit().putBoolean("out_told", true).apply();
         /* met de stand (geluid/trillen/stil) van de soort die aan staat: cijfers, anders huiswerk */
-        show(ctx, ID_LOGIN, "Uitgelogd bij school", "Tik om opnieuw in te loggen, dan krijg je weer meldingen over nieuwe cijfers en huiswerk.", "packs", on(ctx, "n_grades") ? mode(ctx, "grades") : mode(ctx, "hw"));
+        show(ctx, ID_LOGIN, "Uitgelogd bij school", "Tik om opnieuw in te loggen, dan krijg je weer meldingen over nieuwe cijfers en huiswerk.", "login", on(ctx, "n_grades") ? mode(ctx, "grades") : mode(ctx, "hw"));
     }
 
     /* ---------- cijfers ---------- */

@@ -442,7 +442,7 @@ enum Checker {
         if !notify || n < 2 || Prefs.d.bool(forKey: "out_told") { return }
         if !on("grades") && !on("hw") { return }
         Prefs.d.set(true, forKey: "out_told")
-        post("login", "Uitgelogd bij school", "Tik om opnieuw in te loggen, dan krijg je weer meldingen over nieuwe cijfers en huiswerk.", tab: "packs", mode: on("grades") ? mode("grades") : mode("hw"))
+        post("login", "Uitgelogd bij school", "Tik om opnieuw in te loggen, dan krijg je weer meldingen over nieuwe cijfers en huiswerk.", tab: "login", mode: on("grades") ? mode("grades") : mode("hw"))
     }
 
     /* id per soort: een nieuwe melding van dezelfde soort vervangt de vorige (zoals op Android) */
