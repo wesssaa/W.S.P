@@ -13,7 +13,7 @@ final class Bridge {
     static let methods = ["vibrate", "open", "logout", "relogin", "setTheme", "setAccent", "gradesSeen", "getZermelo", "setZermelo", "zermeloSso",
                           "getAgenda", "appVersion", "getIcon", "setIcon", "getOwnReminders", "setOwnReminders", "setRemOwner",
                           "getSettings", "setSetting", "onMobile", "openNotifSettings", "testNotify", "devNotify",
-                          "setHwRules", "setHwItems", "nextReminders", "setRoosterCache", "setWidgetLook", "fetchRelease", "installUpdate", "signExpiry", "devCrash"]
+                          "setHwRules", "setHwItems", "nextReminders", "setRoosterCache", "setWidgetLook", "fetchRelease", "installUpdate", "signExpiry", "devCrash", "shareImage"]
 
     static let shimJS = """
     (function () {
@@ -148,6 +148,17 @@ final class Bridge {
         case "setWidgetLook":
             // widget: achtergrond zwart of wit, en de accentkleur van de app
             WidgetData.setLook(theme: s(0), accent: s(1), alpha: Int(s(2)) ?? -1)
+        case "shareImage":
+            // "Overzicht als plaatje": het deel-scherm van iOS (Bewaar afbeelding, WhatsApp, AirDrop…)
+            if let d = Data(base64Encoded: s(0)), let img = UIImage(data: d) {
+                DispatchQueue.main.async {
+                    guard let c = self.c else { return }
+                    let a = UIActivityViewController(activityItems: [img], applicationActivities: nil)
+                    a.popoverPresentationController?.sourceView = c.view
+                    a.popoverPresentationController?.sourceRect = CGRect(x: c.view.bounds.midX, y: c.view.bounds.maxY - 80, width: 1, height: 1)
+                    c.present(a, animated: true)
+                }
+            }
         default:
             break
         }

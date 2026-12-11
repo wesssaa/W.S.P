@@ -8,7 +8,7 @@ options:
 settings:
   base:
     MARKETING_VERSION: "2.9.0"
-    CURRENT_PROJECT_VERSION: "23"
+    CURRENT_PROJECT_VERSION: "24"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_VERSION: "5.0"
     # niet ondertekend bouwen: SideStore ondertekent de app zelf met je eigen Apple ID
@@ -40,6 +40,8 @@ targets:
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIViewControllerBasedStatusBarAppearance: true
+        # "Overzicht als plaatje" → Bewaar afbeelding in het deel-scherm
+        NSPhotoLibraryAddUsageDescription: C.R.H bewaart het overzicht van je cijfers als plaatje in je foto's.
         # geheim ntfy-onderwerp voor foutmeldingen; komt uit het GitHub-geheim WSP_CRASH_TOPIC (leeg = niks versturen)
         WSPCrashTopic: $(WSP_CRASH_TOPIC)
         # af en toe op de achtergrond kijken naar nieuwe cijfers, huiswerk en roosterwijzigingen

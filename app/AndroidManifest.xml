@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="nl.cijferpacks.app"
-    android:versionCode="145"
-    android:versionName="2.9.0-canary.1">
+    android:versionCode="146"
+    android:versionName="2.9.0-canary.2">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -137,5 +137,11 @@
         <service            android:name=".GradeJobService"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="false" />
+        <!-- "Overzicht als plaatje" delen: alleen-lezen, alleen met tijdelijke rechten van het deel-scherm -->
+        <provider
+            android:name=".ImageProvider"
+            android:authorities="nl.cijferpacks.app.images"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

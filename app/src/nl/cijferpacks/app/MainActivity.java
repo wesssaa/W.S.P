@@ -506,6 +506,60 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> openExternal(url));
         }
 
+        /* "Overzicht als plaatje": PNG (base64) opslaan in Foto's (map Pictures/C.R.H). Vanaf Android 10 zonder toestemming;
+           op oudere Android gaat het via het deel-scherm (daar kun je ook opslaan), dan geeft dit "share" terug */
+        @JavascriptInterface
+        public String saveImage(String b64, String name) {
+            if (!ok() || b64 == null) return "";
+            byte[] png;
+            try { png = android.util.Base64.decode(b64, android.util.Base64.DEFAULT); } catch (Throwable t) { return ""; }
+            String n = safeName(name);
+            if (Build.VERSION.SDK_INT < 29) { shareImage(b64, n); return "share"; }
+            try {
+                android.content.ContentResolver cr = getContentResolver();
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, n.replace(".png", "") + "-" + System.currentTimeMillis() / 1000 + ".png");
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/C.R.H");
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                Uri u = cr.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (u == null) return "";
+                try (java.io.OutputStream os = cr.openOutputStream(u)) { if (os == null) throw new java.io.IOException(); os.write(png); }
+                catch (Throwable t) { cr.delete(u, null, null); throw t; }
+                v.clear();
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(u, v, null, null);
+                return "ok";
+            } catch (Throwable t) { CrashLog.write(MainActivity.this, "Plaatje opslaan", t); return ""; }
+        }
+
+        /* het deel-scherm van Android (WhatsApp, Drive, opslaan…) met het plaatje via de eigen ImageProvider */
+        @JavascriptInterface
+        public void shareImage(String b64, String name) {
+            if (!ok() || b64 == null) return;
+            try {
+                byte[] png = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                java.io.File d = ImageProvider.dir(MainActivity.this);
+                d.mkdirs();
+                java.io.File[] old = d.listFiles();
+                if (old != null) for (java.io.File f : old) f.delete();
+                java.io.File f = new java.io.File(d, safeName(name));
+                try (java.io.FileOutputStream os = new java.io.FileOutputStream(f)) { os.write(png); }
+                Uri u = Uri.parse("content://" + ImageProvider.AUTH + "/" + f.getName());
+                Intent i = new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.setClipData(android.content.ClipData.newRawUri("", u));
+                Intent ch = Intent.createChooser(i, "Overzicht delen");
+                ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> { try { startActivity(ch); } catch (Throwable t) { CrashLog.write(MainActivity.this, "Plaatje delen", t); } });
+            } catch (Throwable t) { CrashLog.write(MainActivity.this, "Plaatje delen", t); }
+        }
+
+        private String safeName(String n) {
+            String s = n == null ? "" : n.replaceAll("[^A-Za-z0-9._-]", "");
+            if (!s.endsWith(".png") || s.length() < 5) s = "cijfers.png";
+            return s;
+        }
+
         @JavascriptInterface
         public void logout() {
             if (!ok()) return;

@@ -1612,6 +1612,16 @@
   /* knop naar het PTO op de schoolsite, onderaan Cijfers: smal, zoals een dichte kaart */
   .pto-link { appearance: none; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 11px; padding-bottom: 11px; text-align: left; color: inherit; font: inherit; cursor: pointer; }
   .pto-link .fold-t b { font: 700 15.5px var(--f-display); letter-spacing: -.01em; }
+  .sheet.shot { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .sheet.shot > .shot-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; border-radius: 16px; }
+  .shot-img { display: block; width: 100%; height: auto; border-radius: 16px; }
+  .shot-new { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; font-size: 13px; color: var(--fg2);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface2)); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .shot-new span { flex: 1; }
+  .shot-new .btn { padding: 8px 14px; font-size: 14px; flex-shrink: 0; }
+  .shot-btns { gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
+  .shot-btns .btn { flex: 1; }
+  .sheet.shot > .btn.ghost[data-a=close] { width: 100%; flex-shrink: 0; }
   .pto-link .chev { font: 700 18px/1 var(--f-body); font-style: normal; color: var(--muted); flex-shrink: 0; }
   /* het kruisje onderaan: rond, in het midden, maakt de kaart weer klein */
   .fold-x { appearance: none; display: grid; place-items: center; width: 36px; height: 36px; margin: 12px auto 2px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface2); color: var(--fg2); font: 600 14px/1 var(--f-body); position: relative; }
@@ -3631,6 +3641,181 @@
     toast('Log in de browser in met je schoolaccount');
     if (Native && Native.open) Native.open('https://' + HOST + P_PTO);
   }
+  /* onderaan Cijfers: al je cijfers van één periode (met het rapport- of eindcijfer) als één plaatje, in de kleuren van je
+     thema. Je kiest de periode; opslaan in je foto's of meteen delen (WhatsApp enzovoort). Het plaatje wordt op een canvas
+     getekend, dus wat je ziet is precies wat er wordt opgeslagen. Nog niet geopende cijfers staan er niet op (en dan ook
+     geen gemiddelde of rapport van dat vak, want dat verraadt ze) */
+  const shotLink = () => `<button class="card-box pto-link" data-a="shot"><span class="fold-t"><b>Overzicht als plaatje</b><small>Alle cijfers van een periode in één plaatje, om op te slaan of door te sturen.</small></span><i class="chev" aria-hidden="true">›</i></button>`;
+  function shotData(p) {
+    const data = S.grades, isEind = p === data.last && data.periods.length > 2;
+    const hidden = g => store.init && isNew(g);
+    const realPs = isEind ? data.periods.slice(0, -1) : [];
+    let skipped = 0;
+    const rows = [];
+    data.subjects.forEach(s => {
+      const all = allGrades().filter(g => g.p === p && g.afk === s.afk);
+      const gs = all.filter(g => !hidden(g));
+      skipped += all.length - gs.length;
+      const secret = all.length !== gs.length || (isEind && allGrades().some(g => g.afk === s.afk && hidden(g)));
+      const per = s.periods[p] || {};
+      const ps = realPs.map(x => { const q = s.periods[x] || {}; return q.gem || q.rapport || null; }); /* niet afgerond: het gemiddelde van die periode */
+      if (!all.length && !per.gem && !per.rapport && !ps.some(v => v)) return;
+      const avg = per.gem ? dec(per.gem) : ownAvg(gs) != null ? dec(ownAvg(gs).toFixed(1)) : null;
+      rows.push({ name: s.name, gs, rap: secret || !per.rapport ? null : dec(per.rapport), avg: secret ? null : avg, ps: ps.map(v => secret || !v ? null : dec(v)), secret });
+    });
+    const raps = rows.map(r => toNum(r.rap)).filter(n => n != null);
+    const mean = raps.length ? dec((raps.reduce((a, b) => a + b, 0) / raps.length).toFixed(1)) : null;
+    return { p, isEind, realPs, rows, skipped, mean, meanLabel: isEind ? 'Gem. eindcijfer' : 'Gem. rapport',
+      title: isEind ? 'Eindcijfers' : 'Cijfers periode ' + p, sub: 'Leerjaar ' + data.year + ' · ' + new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) };
+  }
+  /* kleuren van het thema als rgb (een probe-element rekent var() en color-mix() om naar iets wat een canvas snapt) */
+  function themeColors() {
+    const pr = document.createElement('span');
+    pr.style.display = 'none';
+    app.appendChild(pr);
+    const c = v => { pr.style.color = ''; pr.style.color = `var(${v})`; return getComputedStyle(pr).color; };
+    const out = { bg: c('--bg'), surface: c('--surface'), surface2: c('--surface2'), line: c('--line'), fg: c('--fg'), fg2: c('--fg2'), muted: c('--muted'), accent: c('--accent'), accentText: c('--accent-text') };
+    const cs = getComputedStyle(app);
+    out.fd = cs.getPropertyValue('--f-display').trim() || 'sans-serif';
+    out.fb = cs.getPropertyValue('--f-body').trim() || 'sans-serif';
+    out.fm = cs.getPropertyValue('--f-mono').trim() || 'monospace';
+    pr.remove();
+    return out;
+  }
+  /* een smalle tabel, zoals het rapportoverzicht van school: per vak één rij met het gemiddelde en het rapportcijfer.
+     Met cijfers: de losse cijfers klein eronder. Eind: per vak de periodes, het gemiddelde en het eindcijfer op één rij */
+  function drawShot(d, withGrades) {
+    const T = themeColors(), W = 380, P = 14, IN = 16, K = 3;
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    const font = (w, px, f) => `${w} ${px}px ${f}`;
+    const tw = (t, f) => { ctx.font = f; return ctx.measureText(t).width; };
+    const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+    const fit = (t, f, max) => { if (tw(t, f) <= max) return t; while (t.length > 1 && tw(t + '…', f) > max) t = t.slice(0, -1); return t + '…'; };
+    const L = P + IN, R = W - P - IN;
+    /* kolommen van rechts naar links: rapport/eind, gemiddeld, (bij Eind) de periodes */
+    const CW = d.isEind ? 38 : 44, CG = d.isEind ? 4 : 6;
+    const cols = [{ k: 'main', label: d.isEind ? 'Eind' : 'Rapport' }, { k: 'avg', label: 'Gem.' }];
+    if (d.isEind) d.realPs.slice().reverse().forEach((x, i) => cols.push({ k: 'p' + (d.realPs.length - 1 - i), label: 'P' + x }));
+    cols.forEach((c, i) => { c.x = R - CW - i * (CW + CG); });
+    const nameMax = cols[cols.length - 1].x - 8 - L;
+    const RH = 30, PH = 22;
+    const fChip = font(700, 12, T.fd), fW8 = font(600, 9, T.fm), CH = 20, GAP = 4;
+    const ops = [];
+    let y = P + IN;
+    ops.push({ k: 'title', y }); y += 26;
+    ops.push({ k: 'sub', y }); y += 24;
+    ops.push({ k: 'head', y }); y += 18;
+    d.rows.forEach((r, i) => {
+      const o = { k: 'row', y, r, i, chips: [] };
+      ops.push(o); y += RH;
+      if (withGrades && !d.isEind && r.gs.length) {
+        let x = 0;
+        r.gs.forEach(g => {
+          const t = dec(g.val), w8 = g.weging && g.weging !== '1' && !g.blok ? g.weging + 'x' : '';
+          const w = Math.max(28, tw(t, fChip) + (w8 ? tw(w8, fW8) + 3 : 0) + 12);
+          if (x && x + w > R - L) { x = 0; y += CH + GAP; }
+          o.chips.push({ x, y, w, t, w8 }); x += w + GAP;
+        });
+        y += CH + 6;
+      }
+      o.h = y - o.y;
+    });
+    if (!d.rows.length) { ops.push({ k: 'empty', y }); y += 30; }
+    y += 6;
+    ops.push({ k: 'foot', y }); y += 16;
+    if (d.rows.some(r => r.secret)) { ops.push({ k: 'skip', y }); y += 16; }
+    const H = y + IN - 4 + P;
+    cv.width = W * K; cv.height = Math.ceil(H * K);
+    ctx.scale(K, K);
+    ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
+    rr(P, P, W - 2 * P, H - 2 * P, 20); ctx.fillStyle = T.surface; ctx.fill(); ctx.strokeStyle = T.line; ctx.lineWidth = 1; ctx.stroke();
+    const text = (t, x, yy, f, col, align) => { ctx.font = f; ctx.fillStyle = col; ctx.textAlign = align || 'left'; ctx.fillText(t, x, yy); };
+    const pill = (v, x, yy, strong, secret) => {
+      if (secret) { rr(x, yy, CW, PH, 7); ctx.setLineDash([3, 3]); ctx.strokeStyle = T.muted; ctx.stroke(); ctx.setLineDash([]); text('?', x + CW / 2, yy + 15.5, font(800, 13, T.fd), T.muted, 'center'); return; }
+      if (v == null) { text('–', x + CW / 2, yy + 15, font(600, 13, T.fb), T.muted, 'center'); return; }
+      rr(x, yy, CW, PH, 7);
+      if (strong) { ctx.fillStyle = T.fg; ctx.fill(); text(v, x + CW / 2, yy + 15.5, font(800, 13, T.fd), T.surface, 'center'); }
+      else { ctx.fillStyle = T.surface2; ctx.fill(); ctx.strokeStyle = T.line; ctx.stroke(); text(v, x + CW / 2, yy + 15.5, font(600, 13, T.fb), T.fg, 'center'); }
+    };
+    ops.forEach(o => {
+      if (o.k === 'title') text(d.title, L, o.y + 19, font(700, 21, T.fd), T.fg);
+      else if (o.k === 'sub') text(d.sub, L, o.y + 11, font(500, 12, T.fb), T.muted);
+      else if (o.k === 'head') {
+        text('Vak', L, o.y + 9, font(600, 9, T.fm), T.muted);
+        cols.forEach(c => text(c.label.toUpperCase(), c.x + CW / 2, o.y + 9, font(600, 9, T.fm), T.muted, 'center'));
+      } else if (o.k === 'row') {
+        const r = o.r, top = o.y;
+        if (o.i % 2 === 0) { ctx.fillStyle = T.surface2; ctx.globalAlpha = .45; rr(L - 8, top, R - L + 16, o.h, 8); ctx.fill(); ctx.globalAlpha = 1; }
+        const fN = font(600, d.isEind ? 13 : 14, T.fb);
+        text(fit(r.name, fN, nameMax), L, top + 19.5, fN, T.fg);
+        const py = top + (RH - PH) / 2;
+        cols.forEach(c => {
+          if (c.k === 'main') pill(r.rap, c.x, py, true, r.secret);
+          else if (c.k === 'avg') pill(r.avg, c.x, py, false, r.secret);
+          else pill(r.ps[+c.k.slice(1)], c.x, py, false, r.secret);
+        });
+        o.chips.forEach(c => {
+          rr(L + c.x, c.y, c.w, CH, 6); ctx.strokeStyle = T.line; ctx.stroke();
+          const tW = tw(c.t, fChip), wW = c.w8 ? tw(c.w8, fW8) + 3 : 0, sx = L + c.x + (c.w - tW - wW) / 2;
+          text(c.t, sx, c.y + 14, fChip, T.fg2);
+          if (c.w8) text(c.w8, sx + tW + 3, c.y + 14, fW8, T.muted);
+        });
+      } else if (o.k === 'empty') text('Nog geen cijfers in deze periode.', L, o.y + 16, font(500, 14, T.fb), T.muted);
+      else if (o.k === 'foot') {
+        const n = d.rows.reduce((a, r) => a + r.gs.length, 0);
+        const lt = [d.mean ? d.meanLabel + ' ' + d.mean : '', !d.isEind ? n + (n === 1 ? ' cijfer' : ' cijfers') : ''].filter(Boolean).join(' · ');
+        text(lt, L, o.y + 11, font(600, 12, T.fb), T.fg2);
+        ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(R - tw('C.R.H', font(700, 12, T.fd)) - 9, o.y + 7, 3.5, 0, 7); ctx.fill();
+        text('C.R.H', R, o.y + 11, font(700, 12, T.fd), T.fg, 'right');
+      } else if (o.k === 'skip') text('? = er is een nieuw cijfer dat nog niet is geopend', L, o.y + 11, font(500, 11, T.fb), T.muted);
+    });
+    return cv;
+  }
+  async function openShot(startP) {
+    const data = S.grades;
+    if (!data) return;
+    try { await document.fonts.ready; } catch (e) {}
+    const pL = x => x === data.last && data.periods.length > 2 ? 'Eind' : 'Periode ' + x;
+    let p = [startP, S.ovPeriod].find(x => x && data.periods.indexOf(x) >= 0) || data.current;
+    let mode = ls.get('cp:shotMode', 'rapport') === 'cijfers' ? 'cijfers' : 'rapport';
+    const m = document.createElement('div');
+    m.className = 'modal';
+    m.innerHTML = '<div class="sheet shot"></div>';
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-a=close]')) m.remove(); });
+    app.appendChild(m);
+    const sheet = m.querySelector('.sheet');
+    let url = '', name = '';
+    const show = () => {
+      const d = shotData(p);
+      url = drawShot(d, mode === 'cijfers').toDataURL('image/png');
+      name = 'cijfers-' + (d.isEind ? 'eind' : 'periode-' + p + (mode === 'cijfers' ? '-alles' : '')).replace(/[^a-z0-9-]/gi, '') + '.png';
+      sheet.innerHTML = `<h3>Overzicht als plaatje</h3>
+        <div class="seg">${data.periods.map(x => `<button class="${x === p ? 'on' : ''}" data-sp="${esc(x)}">${esc(pL(x))}</button>`).join('')}</div>
+        ${d.isEind ? '' : `<div class="seg">${[['rapport', 'Alleen rapport'], ['cijfers', 'Met cijfers']].map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-sm="${k}">${l}</button>`).join('')}</div>`}
+        ${store.init && newGrades().length ? `<div class="shot-new"><span>${newGrades().length === 1 ? '1 nieuw cijfer is nog niet geopend. Dat vak staat' : newGrades().length + ' nieuwe cijfers zijn nog niet geopend. Die vakken staan'} er met een ? op.</span><button class="btn" data-a="shotopen">Nu openen</button></div>` : ''}
+        <div class="shot-scroll"><img class="shot-img" alt="${esc(d.title)}" src="${url}"></div>
+        <div class="row shot-btns">${Native && Native.saveImage ? '<button class="btn ghost" data-a="save">Opslaan</button>' : ''}<button class="btn" data-a="share">${!(Native && Native.shareImage) ? 'Downloaden' : Native.saveImage ? 'Delen' : 'Opslaan of delen'}</button></div>
+        <button class="btn ghost" data-a="close">Sluiten</button>`;
+      sheet.querySelectorAll('[data-sp]').forEach(b => { b.onclick = () => { if (b.dataset.sp !== p) { p = b.dataset.sp; buzz(6); show(); } }; });
+      const so = sheet.querySelector('[data-a=shotopen]');
+      if (so) so.onclick = async () => { const back = p; m.remove(); await openQueue(newGrades()); if (S.grades) openShot(back); };
+      sheet.querySelectorAll('[data-sm]').forEach(b => { b.onclick = () => { if (b.dataset.sm !== mode) { mode = b.dataset.sm; ls.set('cp:shotMode', mode); buzz(6); show(); } }; });
+      const b64 = () => url.slice(url.indexOf(',') + 1);
+      const sv = sheet.querySelector('[data-a=save]');
+      if (sv) sv.onclick = () => {
+        let r = '';
+        try { r = Native.saveImage(b64(), name); } catch (e) {}
+        if (r === 'ok') { buzz(10); toast('Opgeslagen in je foto\'s'); }
+        else if (r === 'share') { toast('Kies "Opslaan" of een app om het plaatje te bewaren'); }
+        else toast('Opslaan lukte niet. Probeer Delen');
+      };
+      sheet.querySelector('[data-a=share]').onclick = () => {
+        if (Native && Native.shareImage) { try { Native.shareImage(b64(), name); } catch (e) { toast('Delen lukte niet'); } return; }
+        const a = document.createElement('a'); a.href = url; a.download = name; app.appendChild(a); a.click(); a.remove();
+      };
+    };
+    show();
+  }
   function renderGrades() {
     setHeader('Cijfers');
     const data = S.grades;
@@ -3690,9 +3875,11 @@
         </div>`;
       }).join('') || emptyHtml('cijfers', 'Nog geen cijfers in deze periode', 'Zodra er een cijfer is, kun je het hier unboxen.')}
       ${without.length ? `<p class="small muted">Nog niks voor: ${without.map(x => esc(x.s.name)).join(', ')}</p>` : ''}
+      ${shotLink()}
       ${ptoLink()}
     </div></div>`;
     main.querySelector('[data-a=ptosite]').onclick = openPtoSite;
+    main.querySelector('[data-a=shot]').onclick = () => openShot();
     main.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { S.ovPeriod = b.dataset.p; renderGrades(); }; });
     main.querySelectorAll('.chip[data-id]').forEach(b => { b.onclick = () => showModal(findGrade(b.dataset.id)); });
     main.querySelectorAll('[data-new]').forEach(b => { b.onclick = () => openQueue([findGrade(b.dataset.new)]); });
