@@ -18,6 +18,14 @@ public class ImageProvider extends ContentProvider {
 
     static File dir(android.content.Context c) { return new File(c.getCacheDir(), "share"); }
 
+    /* plaatjes ouder dan maxAge weg (alles met 0) */
+    static void cleanup(android.content.Context c, long maxAge) {
+        File[] fs = dir(c).listFiles();
+        if (fs == null) return;
+        long now = System.currentTimeMillis();
+        for (File f : fs) if (now - f.lastModified() > maxAge) f.delete();
+    }
+
     private File file(Uri uri) throws FileNotFoundException {
         String n = uri.getLastPathSegment();
         if (n == null || !n.matches("[A-Za-z0-9._-]+\\.png") || getContext() == null) throw new FileNotFoundException();

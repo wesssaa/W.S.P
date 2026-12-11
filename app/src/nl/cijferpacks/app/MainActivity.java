@@ -69,6 +69,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        /* gedeelde plaatjes van "Overzicht als plaatje" niet langer bewaren dan nodig */
+        try { ImageProvider.cleanup(this, 10 * 60 * 1000L); } catch (Throwable ignored) { }
         // zwart thema gekozen: meteen het donkere thema (en opstartscherm), zodat er bij het openen niks wit flitst
         if ("dark".equals(GradeChecker.prefs(this).getString("ui_theme", "light"))) setTheme(R.style.AppTheme_Dark);
         getTheme().applyStyle(accentStyle(GradeChecker.prefs(this).getString("ui_accent", "#3ddc97")), true);
@@ -208,6 +210,9 @@ public class MainActivity extends Activity {
             void inject(WebView view) {
                 if (injected) return;
                 injected = true;
+                /* sleutel voor het opslaan/delen van een plaatje: alleen in het hoofdvenster gezet, dus een ingesloten
+                   (iframe-)pagina van een ander kan die bridge-functies niet gebruiken */
+                view.evaluateJavascript("window.__cpImgKey='" + IMG_KEY + "'", null);
                 /* de lege startpagina heeft app.js al zelf (zie onderaan start) */
                 if (shellMode && shellScript && currentUrl != null && currentUrl.startsWith(SHELL_URL)) return;
                 String tab = getIntent().getStringExtra("tab");
@@ -453,6 +458,10 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* zie inject(): willekeurige sleutel per keer dat de app start */
+    static final String IMG_KEY = java.util.UUID.randomUUID().toString();
+    long lastImageAt;
+
     class Bridge {
         /* alleen de app zelf (op het portaal) mag de brug gebruiken, niet de inlogpagina's van Microsoft of een andere
            site die in de WebView is geopend: anders kan zo'n pagina bijvoorbeeld je Zermelo-sleutel opvragen */
@@ -509,12 +518,11 @@ public class MainActivity extends Activity {
         /* "Overzicht als plaatje": PNG (base64) opslaan in Foto's (map Pictures/C.R.H). Vanaf Android 10 zonder toestemming;
            op oudere Android gaat het via het deel-scherm (daar kun je ook opslaan), dan geeft dit "share" terug */
         @JavascriptInterface
-        public String saveImage(String b64, String name) {
-            if (!ok() || b64 == null) return "";
-            byte[] png;
-            try { png = android.util.Base64.decode(b64, android.util.Base64.DEFAULT); } catch (Throwable t) { return ""; }
+        public String saveImage(String b64, String name, String key) {
+            byte[] png = checkImage(b64, key);
+            if (png == null) return "";
             String n = safeName(name);
-            if (Build.VERSION.SDK_INT < 29) { shareImage(b64, n); return "share"; }
+            if (Build.VERSION.SDK_INT < 29) return doShare(png, n).isEmpty() ? "" : "share";
             try {
                 android.content.ContentResolver cr = getContentResolver();
                 android.content.ContentValues v = new android.content.ContentValues();
@@ -535,15 +543,18 @@ public class MainActivity extends Activity {
 
         /* het deel-scherm van Android (WhatsApp, Drive, opslaan…) met het plaatje via de eigen ImageProvider */
         @JavascriptInterface
-        public void shareImage(String b64, String name) {
-            if (!ok() || b64 == null) return;
+        public String shareImage(String b64, String name, String key) {
+            byte[] png = checkImage(b64, key);
+            return png == null ? "" : doShare(png, name);
+        }
+
+        private String doShare(byte[] png, String name) {
             try {
-                byte[] png = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
                 java.io.File d = ImageProvider.dir(MainActivity.this);
                 d.mkdirs();
-                java.io.File[] old = d.listFiles();
-                if (old != null) for (java.io.File f : old) f.delete();
-                java.io.File f = new java.io.File(d, safeName(name));
+                ImageProvider.cleanup(MainActivity.this, 10 * 60 * 1000L);
+                /* elke keer een eigen naam: een eerdere deel-actie die nog bezig is, houdt zijn bestand */
+                java.io.File f = new java.io.File(d, safeName(name).replace(".png", "") + "-" + System.currentTimeMillis() + ".png");
                 try (java.io.FileOutputStream os = new java.io.FileOutputStream(f)) { os.write(png); }
                 Uri u = Uri.parse("content://" + ImageProvider.AUTH + "/" + f.getName());
                 Intent i = new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -551,7 +562,21 @@ public class MainActivity extends Activity {
                 Intent ch = Intent.createChooser(i, "Overzicht delen");
                 ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 runOnUiThread(() -> { try { startActivity(ch); } catch (Throwable t) { CrashLog.write(MainActivity.this, "Plaatje delen", t); } });
-            } catch (Throwable t) { CrashLog.write(MainActivity.this, "Plaatje delen", t); }
+                return "ok";
+            } catch (Throwable t) { CrashLog.write(MainActivity.this, "Plaatje delen", t); return ""; }
+        }
+
+        /* alleen een echt PNG-plaatje (niet te groot), alleen met de sleutel uit het hoofdvenster, en niet vaker dan
+           eens per seconde: zo kan geen andere pagina je foto's volzetten of steeds een deel-scherm openen */
+        private byte[] checkImage(String b64, String key) {
+            if (!ok() || b64 == null || key == null || !IMG_KEY.equals(key) || b64.length() > 16 * 1024 * 1024) return null;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (now - lastImageAt < 1000) return null;
+            lastImageAt = now;
+            byte[] png;
+            try { png = android.util.Base64.decode(b64, android.util.Base64.DEFAULT); } catch (Throwable t) { return null; }
+            if (png.length < 100 || (png[0] & 0xff) != 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return null;
+            return png;
         }
 
         private String safeName(String n) {

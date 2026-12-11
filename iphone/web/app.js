@@ -3685,7 +3685,8 @@
   /* een smalle tabel, zoals het rapportoverzicht van school: per vak één rij met het gemiddelde en het rapportcijfer.
      Met cijfers: de losse cijfers klein eronder. Eind: per vak de periodes, het gemiddelde en het eindcijfer op één rij */
   function drawShot(d, withGrades) {
-    const T = themeColors(), W = 380, P = 14, IN = 16, K = 3;
+    const T = themeColors(), W = 380, P = 14, IN = 16;
+    let K = 3;
     const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
     const font = (w, px, f) => `${w} ${px}px ${f}`;
     const tw = (t, f) => { ctx.font = f; return ctx.measureText(t).width; };
@@ -3725,6 +3726,8 @@
     ops.push({ k: 'foot', y }); y += 16;
     if (d.rows.some(r => r.secret)) { ops.push({ k: 'skip', y }); y += 16; }
     const H = y + IN - 4 + P;
+    /* niet groter dan een browser aankan (iPhone: ±16 miljoen pixels, max ±16000 hoog), anders wordt het plaatje leeg */
+    K = Math.max(1, Math.min(3, Math.sqrt(15e6 / (W * H)), 15000 / H));
     cv.width = W * K; cv.height = Math.ceil(H * K);
     ctx.scale(K, K);
     ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
@@ -3788,6 +3791,7 @@
     const show = () => {
       const d = shotData(p);
       url = drawShot(d, mode === 'cijfers').toDataURL('image/png');
+      if (url.length < 200) url = ''; /* tekenen mislukt (te groot): dan niks opslaan of delen */
       name = 'cijfers-' + (d.isEind ? 'eind' : 'periode-' + p + (mode === 'cijfers' ? '-alles' : '')).replace(/[^a-z0-9-]/gi, '') + '.png';
       sheet.innerHTML = `<h3>Overzicht als plaatje</h3>
         <div class="seg">${data.periods.map(x => `<button class="${x === p ? 'on' : ''}" data-sp="${esc(x)}">${esc(pL(x))}</button>`).join('')}</div>
@@ -3804,13 +3808,20 @@
       const sv = sheet.querySelector('[data-a=save]');
       if (sv) sv.onclick = () => {
         let r = '';
-        try { r = Native.saveImage(b64(), name); } catch (e) {}
+        if (!url) { toast('Het plaatje is te groot. Kies Alleen rapport'); return; }
+        try { r = Native.saveImage(b64(), name, window.__cpImgKey || ''); } catch (e) {}
         if (r === 'ok') { buzz(10); toast('Opgeslagen in je foto\'s'); }
         else if (r === 'share') { toast('Kies "Opslaan" of een app om het plaatje te bewaren'); }
-        else toast('Opslaan lukte niet. Probeer Delen');
+        else toast('Opslaan lukte niet. Probeer het zo nog eens');
       };
       sheet.querySelector('[data-a=share]').onclick = () => {
-        if (Native && Native.shareImage) { try { Native.shareImage(b64(), name); } catch (e) { toast('Delen lukte niet'); } return; }
+        if (!url) { toast('Het plaatje is te groot. Kies Alleen rapport'); return; }
+        if (Native && Native.shareImage) {
+          let r = '';
+          try { r = Native.shareImage(b64(), name, window.__cpImgKey || ''); } catch (e) {}
+          if (r !== 'ok') toast('Delen lukte niet. Probeer het zo nog eens');
+          return;
+        }
         const a = document.createElement('a'); a.href = url; a.download = name; app.appendChild(a); a.click(); a.remove();
       };
     };

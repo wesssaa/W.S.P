@@ -150,15 +150,19 @@ final class Bridge {
             WidgetData.setLook(theme: s(0), accent: s(1), alpha: Int(s(2)) ?? -1)
         case "shareImage":
             // "Overzicht als plaatje": het deel-scherm van iOS (Bewaar afbeelding, WhatsApp, AirDrop…)
-            if let d = Data(base64Encoded: s(0)), let img = UIImage(data: d) {
-                DispatchQueue.main.async {
-                    guard let c = self.c else { return }
-                    let a = UIActivityViewController(activityItems: [img], applicationActivities: nil)
-                    a.popoverPresentationController?.sourceView = c.view
-                    a.popoverPresentationController?.sourceRect = CGRect(x: c.view.bounds.midX, y: c.view.bounds.maxY - 80, width: 1, height: 1)
-                    c.present(a, animated: true)
-                }
+            // lukt het niet (geen geldig plaatje), dan "" terug: app.js laat dan een melding zien
+            guard let d = Data(base64Encoded: s(0)), let img = UIImage(data: d), c != nil else { return encode("") }
+            DispatchQueue.main.async {
+                guard let c = self.c else { return }
+                // vanaf het bovenste scherm: staat er al iets open, dan weigert iOS anders stilletjes
+                var top: UIViewController = c
+                while let p = top.presentedViewController, !p.isBeingDismissed { top = p }
+                let a = UIActivityViewController(activityItems: [img], applicationActivities: nil)
+                a.popoverPresentationController?.sourceView = top.view
+                a.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
+                top.present(a, animated: true)
             }
+            return encode("ok")
         default:
             break
         }

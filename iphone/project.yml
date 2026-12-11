@@ -8,7 +8,7 @@ options:
 settings:
   base:
     MARKETING_VERSION: "2.9.0"
-    CURRENT_PROJECT_VERSION: "24"
+    CURRENT_PROJECT_VERSION: "25"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_VERSION: "5.0"
     # niet ondertekend bouwen: SideStore ondertekent de app zelf met je eigen Apple ID
