@@ -13,6 +13,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 
 - **Cijfers unboxen**: een nieuw cijfer is eerst wazig. Tik erop en het wordt geopend met een animatie en een geluidje (vrolijk bij een voldoende, *bo-womp* bij een onvoldoende).
 - **Alle cijfers per vak**, met je gemiddelde en rapportcijfer, per periode. Bij **Eind** zie je per vak ook de periodecijfers waar je eindcijfer van komt.
+- **Overzicht als plaatje** onderaan Cijfers: kies een periode en alleen je rapportcijfers of ook alle losse cijfers; bij **Eind** per vak periode 1, periode 2, het gemiddelde en je eindcijfer op één rij. Opslaan in je foto's of meteen delen (bijv. via WhatsApp), in de kleuren van je thema. Nog niet geopende cijfers staan er niet op.
 - **Feitjes over je cijfers** bovenaan: je beste cijfer, je hoogste gemiddelde, hoeveel voldoendes (een V telt als voldoende) en meer. Elke keer dat je de app opent een ander; tik erop voor de hele lijst.
 - **SO-blokken** zoals in het portaal: één cijfer dat meetelt, tik erop en de losse SO's schuiven ernaast.
 - **Wat moet ik halen?** Rekent uit welk cijfer je nodig hebt voor een 5,5 of hoger (en wat je eindcijfer dan wordt), en welk rapportcijfer je nodig hebt voor je eindcijfer.
@@ -34,7 +35,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 
 ## Installeren
 
-1. Download **`C.R.H-v….apk`** (bijv. `C.R.H-v2.8.8.apk`) bij de nieuwste [release](../../releases/latest) (of open de APK die je van iemand hebt gekregen).
+1. Download **`C.R.H-v….apk`** (bijv. `C.R.H-v2.9.0.apk`) bij de nieuwste [release](../../releases/latest) (of open de APK die je van iemand hebt gekregen).
 2. Open het bestand op je telefoon. Vraagt Android of je browser of WhatsApp apps mag installeren, tik dan op **Instellingen**, zet **Toestaan uit deze bron** aan en ga terug.
 3. Tik op **Installeren** en open C.R.H.
 
@@ -68,6 +69,7 @@ Zet bij Obtainium onder **Filter APKs by regular expression** (bij het toevoegen
 
 - Je logt in via de gewone schoolinlog (Microsoft). Op die pagina verbergt de app alleen het logo van school en zet hij een algemene voorbeeldtekst in het e-mailveld; wat je typt, leest hij niet. De app ziet en bewaart je wachtwoord niet; hij houdt je ingelogd met de inlogcookies van het portaal (tot 30 dagen) en de Zermelo-sleutel, in de afgeschermde opslag van de app. Uitloggen wist ze. Koppel je Zermelo met je schoolaccount, dan kiest de app op de keuzepagina van Zermelo zelf voor WebApp en Ingelogd blijven.
 - Je cijfers, rooster, huiswerk, absentie, reminders en eigen huiswerk worden alleen op je eigen telefoon bewaard en nergens anders heen gestuurd.
+- **Overzicht als plaatje**: alleen als jij op Opslaan of Delen tikt, gaat het plaatje met je cijfers de app uit. Opslaan zet het in je foto's (map C.R.H); daar kunnen andere apps met toegang tot je foto's en je foto-back-up (bijv. Google Foto's) het ook zien. Bij Delen kies je zelf naar wie of welke app. Je naam staat er niet op.
 - Het rooster van een medeleerling of docent (en de lijst om in te zoeken) kun je alleen zien als je school dat in Zermelo toestaat; de app bewaart het niet.
 - Op de achtergrond kijkt de app in het portaal en Zermelo of er iets nieuw is: op wifi elk half uur, op 4G/5G elke 2,5 uur (alleen rooster en cijfers), een uur voor je eerste les, en 's nachts niet. Instelbaar bij Meer → Datagebruik.
 - Bij uitloggen blijven je geopende cijfers en reminders op je telefoon bewaard onder jouw account, zodat ze terugkomen als je weer inlogt.

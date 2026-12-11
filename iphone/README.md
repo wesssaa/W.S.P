@@ -88,12 +88,13 @@ C.R.H kijkt zelf of er een nieuwe versie is. Is die er, dan zie je **Nieuwe vers
 
 ## Wat zit erin
 
-Hetzelfde als de Android-app: cijfers unboxen, alle cijfers per vak met "Wat moet ik halen?" (ook wat je eindcijfer dan wordt), je rooster uit Zermelo met uitval, huiswerk met herinneringen, eigen reminders, het rooster van een medeleerling (ook naast je eigen rooster), meldingen, een widget (ook op je toegangsscherm) en wit of zwart met je eigen accentkleur.
+Hetzelfde als de Android-app: cijfers unboxen, alle cijfers per vak met "Wat moet ik halen?" (ook wat je eindcijfer dan wordt), je rooster uit Zermelo met uitval, huiswerk met herinneringen, eigen reminders, het rooster van een medeleerling (ook naast je eigen rooster), meldingen, een widget (ook op je toegangsscherm), wit of zwart met je eigen accentkleur, en een overzicht van je cijfers als plaatje om op te slaan in Foto's of te delen.
 
 ## Privacy
 
 - Je logt in via de gewone schoolinlog (Microsoft). De app ziet en bewaart je wachtwoord niet. Op de inlogpagina verbergt hij alleen het logo van school en zet hij een algemene voorbeeldtekst in het e-mailveld. Koppel je Zermelo met je schoolaccount, dan kiest de app op de keuzepagina van Zermelo zelf voor WebApp en Ingelogd blijven.
 - Je cijfers, rooster, huiswerk en reminders blijven alleen op je eigen iPhone.
+- **Overzicht als plaatje**: alleen als jij op Opslaan of delen tikt, gaat het plaatje met je cijfers de app uit. Kies je Bewaar afbeelding, dan vraagt iOS de eerste keer of C.R.H iets aan je foto's mag toevoegen (de app kan je foto's niet bekijken). Bij delen kies je zelf naar wie of welke app. Je naam staat er niet op.
 - Loopt de app vast, dan gaat de technische foutmelding de volgende keer dat je hem opent automatisch naar de ontwikkelaar (app-versie, iPhone-model en de fout zelf; geen cijfers of inlog).
 - Geen advertenties, geen trackers. SideStore en iloader zijn programma's van anderen; C.R.H krijgt daar niks van te zien.
 
