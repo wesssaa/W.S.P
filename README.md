@@ -23,7 +23,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 - **Rooster uit Zermelo**, per dag of per week, met uitval en lokaalwijzigingen (en waar de les eerst was) en keuze-uren (met een slotje als inschrijven niet kan). Bovenaan zie je welke les nu bezig is en hoeveel minuten er nog over zijn. Een uur voor je eerste les ververst de app alles. Zermelo koppel je met je schoolaccount; de app houdt je daarna ingelogd.
 - **Vrije dagen en vakanties** uit de jaaragenda van school, met aftellen naar de volgende vakantie.
 - **Huiswerk** per week, afvinken, herinneringen per vak of per opdracht, en zelf huiswerk toevoegen dat de docent niet online heeft gezet. Een rood getalletje laat zien als er iets nieuws is.
-- **Rooster van iemand anders** bekijken: zoek op klas (bijv. h2c), docentcode of leerlingnummer, net als in Zermelo (als je school dat toestaat), en leg het naast je eigen rooster om te zien wanneer jullie allebei vrij zijn.
+- **Rooster van iemand anders** bekijken: zoek op klas (bijv. h2c), docentcode of leerlingnummer, net als in Zermelo (als je school dat toestaat), en leg het naast je eigen rooster om te zien wanneer jullie allebei vrij zijn. Je kunt zelf een naam bij een leerlingnummer zetten om makkelijker te zoeken; die naam staat alleen op je telefoon.
 - **Eigen reminders**: typ waaraan je moet denken, kies de dag en tijd, eenmalig of herhalend (elke dag, om de zoveel dagen of weken). Je ziet ze ook in je rooster.
 - **Docenten**: tik op een docentcode (bijv. Stn) voor de naam en het e-mailadres.
 - **Widget** op je startscherm met je volgende les, het lokaal en of hij uitvalt.
