@@ -1130,7 +1130,14 @@
     const extraP = user === '~me' && addDays(monday, 7).getTime() > now().getTime() ? zmCancelledExtra(monday).catch(() => []) : Promise.resolve([]);
     const r = await fetch(zmBase() + '/appointments?user=' + encodeURIComponent(user) + '&start=' + start + '&end=' + end + '&access_token=' + encodeURIComponent(zm.token));
     /* rooster van iemand anders: geen toegang betekent niet dat jouw koppeling verlopen is */
-    if (user !== '~me' && (r.status === 403 || r.status === 404)) throw new Error(r.status === 404 ? 'Dit rooster is niet gevonden.' : 'Je school staat niet toe dat je dit rooster bekijkt.');
+    if (user !== '~me' && (r.status === 403 || r.status === 404)) {
+      /* Zermelo zegt ook "geen toegang" bij een leerlingnummer dat niet bestaat: dan in de zoeklijst kijken of het nummer er is */
+      if (/^\d+$/.test(String(user))) {
+        const dir = await zmDirectory().catch(() => null);
+        if (dir && dir.students.length && !dir.students.some(s => s.nr === String(user))) throw new Error('Leerlingnummer ' + user + ' bestaat niet op jouw school. Kijk of je het goed hebt getypt.');
+      }
+      throw new Error(r.status === 404 ? 'Dit rooster is niet gevonden.' : 'Je school staat niet toe dat je dit rooster bekijkt.');
+    }
     if (r.status === 401 || r.status === 403) {
       if (zm.sso && Native && Native.zermeloSso) {
         /* stil opnieuw inloggen lukte net niet: vragen om opnieuw in te loggen bij Zermelo (alleen Zermelo) */
