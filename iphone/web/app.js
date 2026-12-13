@@ -731,6 +731,66 @@
     ls.set('cp:zermelo', null);
     if (Native && Native.setZermelo) Native.setZermelo('', '');
   }
+  /* ---------- eigen namen bij leerlingnummers: alleen op deze telefoon, door jou zelf bedacht ---------- */
+  const nickAll = () => { const n = ls.get('cp:nicks', {}); return n && typeof n === 'object' && !Array.isArray(n) ? n : {}; };
+  const nickOf = nr => { const v = nickAll()[String(nr)]; return typeof v === 'string' ? v : ''; };
+  function nickSet(nr, name) {
+    const n = nickAll(), k = String(nr), v = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (v) n[k] = v; else delete n[k];
+    ls.set('cp:nicks', n);
+  }
+  /* jouw namen die passen bij een zoekwoord (stuk van de naam of het nummer) */
+  const nickFind = q => { const n = nickAll(); return Object.keys(n).filter(k => n[k].toLowerCase().includes(q) || k.includes(q)).map(k => ({ nr: k, name: n[k] })).sort((a, b) => a.name.localeCompare(b.name, 'nl')); };
+  /* naam geven, wijzigen of weghalen; nr leeg = ook het nummer laten invullen */
+  function nickSheet(nr, after) {
+    const old = nr ? nickOf(nr) : '';
+    const m = document.createElement('div');
+    m.className = 'modal';
+    m.innerHTML = `<div class="sheet"><h3>${nr ? (old ? 'Naam wijzigen' : 'Naam geven') : 'Naam toevoegen'}</h3>
+      <p class="small muted">${nr ? 'Leerling ' + esc(nr) + '. ' : ''}Alleen jij ziet deze naam: hij blijft op deze telefoon en gaat nergens heen.</p>
+      ${nr ? '' : '<input class="inp" data-nr inputmode="numeric" placeholder="Leerlingnummer, bijv. 123456" autocomplete="off" style="margin-top:8px">'}
+      <input class="inp" data-nm placeholder="Naam, bijv. Sam" maxlength="40" autocomplete="off" spellcheck="false" value="${esc(old)}" style="margin-top:8px">
+      <p class="small" data-err style="color:var(--red);display:none;margin-top:6px"></p>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" data-a="close" style="flex:1">Annuleren</button><button class="btn" data-a="ok" style="flex:1">Bewaren</button></div>
+      ${old ? '<button class="linkbtn red" data-a="del" style="border-bottom:0;text-align:center">Naam weghalen</button>' : ''}</div>`;
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-a=close]')) m.remove(); });
+    const nrI = m.querySelector('[data-nr]'), nmI = m.querySelector('[data-nm]'), err = m.querySelector('[data-err]');
+    const fail = t => { err.textContent = t; err.style.display = ''; };
+    const ok = () => {
+      const k = nr || (nrI.value || '').replace(/\D/g, ''), v = nmI.value.trim();
+      if (!/^\d{3,}$/.test(k)) return fail('Typ een leerlingnummer (alleen cijfers).');
+      if (!v) return fail('Typ een naam.');
+      nickSet(k, v); m.remove(); buzz(8); toast('Naam bewaard'); if (after) after(k);
+    };
+    m.querySelector('[data-a=ok]').onclick = ok;
+    [nrI, nmI].forEach(i => { if (i) i.onkeydown = e => { if (e.key === 'Enter') ok(); }; });
+    const del = m.querySelector('[data-a=del]');
+    if (del) del.onclick = () => { nickSet(nr, ''); m.remove(); toast('Naam weggehaald'); if (after) after(nr); };
+    app.appendChild(m);
+    setTimeout(() => (nrI || nmI).focus(), 50);
+  }
+  /* lijst met al jouw namen: openen, wijzigen, weghalen, toevoegen */
+  function nicksSheet(onChange) {
+    const m = document.createElement('div');
+    m.className = 'modal';
+    const show = () => {
+      const n = nickAll(), list = Object.keys(n).map(k => ({ nr: k, name: n[k] })).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+      m.innerHTML = `<div class="sheet"><h3>Jouw namen</h3>
+        <p class="small muted">Namen die je zelf bij een leerlingnummer hebt gezet. Ze hoeven niet te kloppen en staan alleen op deze telefoon. Zoek erop bij Rooster van iemand anders.</p>
+        ${list.length ? list.map(x => `<div class="listrow" style="gap:8px"><button class="linkbtn" data-open="${esc(x.nr)}" style="flex:1;border:0;padding:6px 0;text-align:left"><b>${esc(x.name)}</b> <span class="muted">· ${esc(x.nr)}</span></button><button class="btn ghost" data-edit="${esc(x.nr)}" style="padding:6px 10px;font-size:13px">Wijzig</button><button class="btn ghost" data-del="${esc(x.nr)}" style="padding:6px 10px;font-size:13px;color:var(--red)">Weg</button></div>`).join('')
+          : '<p class="small muted" style="text-align:center;margin:10px 0">Nog geen namen. Open het rooster van een leerling en tik op ✎, of voeg er hier een toe.</p>'}
+        <button class="linkbtn" data-a="add" style="border-bottom:0">+ Naam toevoegen</button>
+        <button class="btn ghost" data-a="close">Sluiten</button></div>`;
+      m.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => { m.remove(); const p = otherRooster(b.dataset.open, 'Leerling ' + b.dataset.open); if (p && onChange) p.onNick = onChange; }; });
+      m.querySelectorAll('[data-edit]').forEach(b => { b.onclick = () => nickSheet(b.dataset.edit, () => { show(); if (onChange) onChange(); }); });
+      m.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => { nickSet(b.dataset.del, ''); buzz(8); toast('Naam weggehaald'); show(); if (onChange) onChange(); }; });
+      m.querySelector('[data-a=add]').onclick = () => nickSheet('', () => { show(); if (onChange) onChange(); });
+    };
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-a=close]')) m.remove(); });
+    show();
+    app.appendChild(m);
+  }
+
   /* ---------- rooster van iemand anders (Zermelo, als je school dat toestaat) ---------- */
   function otherRooster(code, name) {
     const p = document.createElement('div');
@@ -739,12 +799,17 @@
     const close = () => p.remove();
     p.closePanel = close;
     /* kop (met Klaar) en weekbalk blijven staan; alleen het rooster zelf wisselt (en schuift mee bij vegen) */
-    p.innerHTML = `<div class="panel-h"><h2 style="font-size:22px">${esc(name)}</h2><button class="btn" data-a="done">Klaar</button></div>
+    /* leerling (nummer): jouw eigen naam erboven als je die gaf, met ✎ om hem te geven, wijzigen of weghalen */
+    const isLln = /^\d{3,}$/.test(String(code));
+    const title = () => { const n = isLln && nickOf(code); return n ? `${esc(n)}<small class="muted" style="display:block;font-size:13px;font-weight:600">${esc(name)}</small>` : esc(name); };
+    p.innerHTML = `<div class="panel-h"><h2 style="font-size:22px;min-width:0" data-title>${title()}</h2>${isLln ? '<button class="ibtn" data-a="nick" aria-label="Eigen naam geven" style="margin-left:auto;margin-right:8px">✎</button>' : ''}<button class="btn" data-a="done">Klaar</button></div>
       <div class="weeknav"><button class="ibtn" data-d="-7" aria-label="Vorige week">‹</button><div class="lbl"></div><button class="ibtn" data-a="today" style="display:none;width:auto;padding:0 10px;font-size:13px;font-weight:700">Vandaag</button><button class="ibtn" data-d="7" aria-label="Volgende week">›</button></div>
       <div data-body></div>
       <div class="cmpbar"><button class="cmpbtn" data-a="cmp" aria-pressed="false">Vergelijk met mij</button></div>`;
     const body = p.querySelector('[data-body]'), lbl = p.querySelector('.weeknav .lbl');
     p.querySelector('[data-a=done]').onclick = close;
+    const nb = p.querySelector('[data-a=nick]');
+    if (nb) nb.onclick = () => nickSheet(String(code), () => { p.querySelector('[data-title]').innerHTML = title(); if (p.onNick) p.onNick(); });
     /* vergelijken met je eigen rooster: blijft aan als je naar een andere week gaat */
     let cmpOn = false;
     const cmpBtn = p.querySelector('[data-a=cmp]');
@@ -879,6 +944,7 @@
     /* eerst in beeld zetten, dan tekenen (in de preview komt het rooster meteen, en dan moet het scherm er al zijn) */
     app.appendChild(p);
     draw();
+    return p;
   }
   /* weekoverzicht voor het rooster van iemand anders: dagen naast elkaar, lesuren als rijen (zoals de Week-weergave
      van je eigen rooster). Valt een les uit en komt er een ander vak voor in de plaats, dan staan ze allebei in het
@@ -2344,9 +2410,9 @@
   .ub-n.fin { animation: slam .4s both; text-shadow: 0 0 30px currentColor; }
   .ub-n.fin.soft { animation: bump .45s cubic-bezier(.3, 1.6, .5, 1) both; }
   @keyframes bump { 0% { transform: scale(1); } 45% { transform: scale(1.18); } 100% { transform: scale(1); } }
-  .reel { overflow: hidden; width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent); mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent); }
-  .reel-strip { display: flex; width: max-content; will-change: transform; }
-  .reel-strip span { flex-shrink: 0; text-align: center; color: var(--fg2); }
+  .reel { overflow: hidden; width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+  .reel-strip { display: flex; width: max-content; will-change: transform; position: relative; }
+  .reel-strip span { flex-shrink: 0; text-align: center; color: var(--fg2); padding: 0 18px; }
   .ub-lbl { min-height: 24px; font: 700 14px var(--f-mono); letter-spacing: .14em; }
   .ub-next { min-width: 160px; }
   .flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: flash .6s ease-out forwards; z-index: 51; }
@@ -3096,7 +3162,7 @@
 
   /* ---------- per account bewaren: bij uitloggen apart zetten, bij weer inloggen terug ----------
      (geopende cijfers, afgevinkt huiswerk, herinneringsregels, geziene en weggeklikte aantekeningen) */
-  const ACCT_KEYS = ['cijferpacks:v1', 'cp:hwdone', 'cp:hwrules', 'cp:absSeen', 'cp:absHidden', 'cp:tourDone', 'cp:ownHw'];
+  const ACCT_KEYS = ['cijferpacks:v1', 'cp:hwdone', 'cp:hwrules', 'cp:absSeen', 'cp:absHidden', 'cp:tourDone', 'cp:ownHw', 'cp:nicks'];
   const acctKey = name => 'cp:acct:' + name.trim().toLowerCase();
   function stashAccount() {
     const name = S.grades && S.grades.student;
@@ -3118,7 +3184,7 @@
     if (d) { done = Object.assign({}, d, done); ls.set('cp:hwdone', done); }
     const r = parse(b['cp:hwrules']);
     if (r && !ls.get('cp:hwrules', null)) { hwRules = r; saveRules(); }
-    ['cp:absSeen', 'cp:absHidden', 'cp:tourDone', 'cp:ownHw'].forEach(k => { if (b[k] != null && ls.get(k, null) == null) try { localStorage.setItem(k, b[k]); } catch (e) {} });
+    ['cp:absSeen', 'cp:absHidden', 'cp:tourDone', 'cp:ownHw', 'cp:nicks'].forEach(k => { if (b[k] != null && ls.get(k, null) == null) try { localStorage.setItem(k, b[k]); } catch (e) {} });
     return true;
   }
 
@@ -3361,31 +3427,66 @@
         if (stage !== 1) return;
         const n = ov.querySelector('.ub-n');
         /* lang en ver: in het begin snel, daarna een lange, langzame uitloop (spannend tot het laatst) */
-        const N = 44, W = 172, DUR = 3800;
+        const R = (a, b) => a + Math.random() * (b - a);
+        const N = Math.round(R(36, 52));
         const rnd = () => dec((1 + Math.random() * 9).toFixed(1));
         /* het echte cijfer staat op plek 1, met links (plek 0) en rechts nog een willekeurig cijfer: als hij stilstaat
            zie je aan beide kanten een buurcijfer, dus je weet niet of hij nog één verder gaat */
         const vals = [rnd(), dec(g.val)];
         for (let i = 2; i < N; i++) vals.push(rnd());
-        /* de strook schuift naar rechts tot het echte cijfer (plek 1) in het midden staat */
-        n.innerHTML = `<div class="reel"><div class="reel-strip">${vals.map(v => `<span style="width:${W}px">${esc(v)}</span>`).join('')}</div></div>`;
-        const reel = n.firstElementChild, strip = reel.firstElementChild;
-        const center = (reel.clientWidth - W) / 2, from = center - (N - 1) * W, to = center - W;
-        strip.style.transform = `translateX(${from}px)`;
+        /* elk cijfer zo breed als het is, met vaste ruimte ertussen (dichter bij elkaar, maar duidelijk los) */
+        n.innerHTML = `<div class="reel"><div class="reel-strip">${vals.map(v => `<span>${esc(v)}</span>`).join('')}</div></div>`;
+        const reel = n.firstElementChild, strip = reel.firstElementChild, spans = [...strip.children];
+        /* positie van de strook waarbij cijfer k precies in het midden staat */
+        const at = k => reel.clientWidth / 2 - (spans[k].offsetLeft + spans[k].offsetWidth / 2);
+        const go = (x, ms, ease) => { strip.style.transition = ms ? `transform ${ms}ms ${ease}` : 'none'; strip.style.transform = `translateX(${x}px)`; return ms; };
+        go(at(N - 1), 0);
         void strip.offsetWidth;
-        strip.style.transition = `transform ${DUR}ms cubic-bezier(.06, .82, .1, 1)`;
-        strip.style.transform = `translateX(${to}px)`;
+        /* elke keer anders, zodat je nooit weet wanneer hij stopt:
+           - gewoon uitlopen (soms lang, soms kort)
+           - opeens wat eerder stil
+           - bijna stil op het cijfer ervoor, even wachten... en dan toch nog één verder */
+        /* altijd minstens MIN lang rollen (zo lang als vroeger), daarna is alles willekeurig */
+        const MIN = 3800;
+        const kind = Math.random(), done = () => later(final, R(90, 220));
+        /* volgende stap na het einde van de beweging; met een vangnet als transitionend nooit komt (WebView gepauzeerd, beweging afgebroken) */
+        const end = (fn, ms) => {
+          let gone = false;
+          const h = e => { if (e.target === strip) run(); };
+          const run = () => { if (gone) return; gone = true; strip.removeEventListener('transitionend', h); if (stage === 1) fn(); };
+          strip.addEventListener('transitionend', h);
+          later(run, ms + 400);
+        };
+        const step1 = at(0) - at(1); /* één cijfer verder (de strook schuift naar rechts) */
+        if (kind < 0.3) {
+          /* zacht doorglijden: lange, rustige uitloop */
+          end(done, go(at(1), Math.round(R(MIN, MIN + 1600)), `cubic-bezier(${R(.04, .08).toFixed(2)}, ${R(.8, .9).toFixed(2)}, ${R(.06, .12).toFixed(2)}, 1)`));
+        } else if (kind < 0.5) {
+          /* abrupt: blijft lang vaart houden en staat dan ineens stil */
+          end(done, go(at(1), Math.round(R(MIN, MIN + 700)), `cubic-bezier(${R(.2, .3).toFixed(2)}, ${R(.5, .6).toFixed(2)}, ${R(.4, .55).toFixed(2)}, 1)`));
+        } else if (kind < 0.7) {
+          /* net iets te ver, en dan terugveren naar het echte cijfer */
+          end(() => end(done, go(at(1), Math.round(R(380, 620)), 'cubic-bezier(.4, 0, .2, 1)')),
+            go(at(1) + step1 * R(.18, .4), Math.round(R(MIN, MIN + 900)), 'cubic-bezier(.06, .82, .12, 1)'));
+        } else {
+          /* bijna stil vóór het midden op het buurcijfer, kruipt nog heel even... en klikt dan toch door naar het echte cijfer */
+          const near = at(1) - step1 * R(.65, .88);
+          end(() => end(() => end(done, go(at(1), Math.round(R(320, 480)), 'cubic-bezier(.25, .9, .3, 1.15)')),
+              go(near + step1 * R(.03, .08), Math.round(R(350, 950)), 'linear')),
+            go(near, Math.round(R(MIN, MIN + 900)), 'cubic-bezier(.06, .82, .1, 1)'));
+        }
         /* tikje bij elk cijfer dat het midden passeert */
+        const mids = spans.map((_, k) => at(k));
         let last = null;
         const tick = () => {
           if (stage !== 1) return;
           const x = new DOMMatrix(getComputedStyle(strip).transform).m41;
-          const idx = Math.round((to - x) / W);
+          let idx = 0;
+          for (let k = 1; k < mids.length; k++) if (Math.abs(mids[k] - x) < Math.abs(mids[idx] - x)) idx = k;
           if (idx !== last) { if (last != null) SND.tick(); last = idx; }
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
-        strip.addEventListener('transitionend', () => later(final, 120), { once: true });
       }
       function finishNow() {
         timers.forEach(t => { clearTimeout(t); clearInterval(t); });
@@ -3588,11 +3689,11 @@
       F.push({ k: 'vold', v: ok + '/' + tot, l: 'voldoendes', t: lets.length ? 'Cijfers van 5,5 of hoger (een V telt als voldoende)' : 'Cijfers van 5,5 of hoger' });
     }
     const eight = nums.filter(g => g.num >= 8).length;
-    if (eight) F.push({ k: 'eight', v: String(eight), l: eight === 1 ? 'cijfer 8 of hoger' : 'cijfers 8 of hoger', t: 'Zoveel keer haalde je een 8 of hoger' });
+    if (eight) F.push({ k: 'eight', v: String(eight), l: eight === 1 ? 'keer 8+' : 'keer 8 of hoger', t: 'Zoveel keer haalde je een 8 of hoger' });
     const per = {};
     nums.forEach(g => { per[g.afk] = (per[g.afk] || 0) + 1; });
     const most = Object.keys(per).sort((a, b) => per[b] - per[a])[0];
-    if (most && per[most] > 1) F.push({ k: 'most', v: String(per[most]), l: A(most) + ' · meeste cijfers', t: 'Bij ' + esc(nm(most)) + ' heb je de meeste cijfers' });
+    if (most && per[most] > 1) F.push({ k: 'most', v: String(per[most]), l: 'cijfers bij ' + A(most), t: 'Bij ' + esc(nm(most)) + ' heb je de meeste cijfers' });
     /* gestegen: welk gemiddelde ging het meest omhoog sinds de vorige periode (niet bij Eind) */
     const i = data.periods.indexOf(p);
     if (i > 0 && !(p === data.last && data.periods.length > 2)) {
@@ -5394,7 +5495,7 @@
     swRings(p);
   }
   /* ---------- voorwaarden: bij de eerste start akkoord geven ---------- */
-  const TERMS_VERSION = 7; /* 7: bij Zermelo met je schoolaccount kiest de app zelf WebApp en Ingelogd blijven; 2: foutmeldingen gaan automatisch naar de developer; 3: updates via GitHub, controle op de achtergrond, bewaren per account; 4: nieuwe naam W.S.P, inlogpagina zonder schoollogo, iPhone; 5: nieuwe naam C.R.H, update-download via Android die de app na de update weer weghaalt; 6: ook op Android foutmeldingen automatisch via ntfy.sh, en de inlogpagina zonder schoollogo */
+  const TERMS_VERSION = 8; /* 8: Overzicht als plaatje (opslaan in foto's of delen, alleen als je zelf tikt), eigen namen bij leerlingnummers (alleen op je telefoon); 7: bij Zermelo met je schoolaccount kiest de app zelf WebApp en Ingelogd blijven; 2: foutmeldingen gaan automatisch naar de developer; 3: updates via GitHub, controle op de achtergrond, bewaren per account; 4: nieuwe naam W.S.P, inlogpagina zonder schoollogo, iPhone; 5: nieuwe naam C.R.H, update-download via Android die de app na de update weer weghaalt; 6: ook op Android foutmeldingen automatisch via ntfy.sh, en de inlogpagina zonder schoollogo */
   function showTerms(viewOnly) {
     const el = document.createElement('div');
     el.className = 'terms';
@@ -5407,7 +5508,7 @@
         ${IOS ? `<li><b>Installeren op iPhone</b> gaat met SideStore en je eigen Apple ID. Met een gratis Apple ID werkt de app 7 dagen per keer; SideStore vernieuwt hem (zie Meer → Automatisch vernieuwen). C.R.H staat niet in de App Store en is niet door Apple gecontroleerd.</li>` : ''}
         <li><b>Je gegevens</b> (cijfers, rooster, huiswerk, absentie, je reminders en huiswerk dat je zelf toevoegt) worden alleen op deze telefoon bewaard en nergens anders heen gestuurd.</li>
         <li><b>Overzicht als plaatje.</b> Alleen als jij op Opslaan of Delen tikt, maakt de app een plaatje van je cijfers (zonder je naam). Opslaan zet het in je foto's${IOS ? " (iOS vraagt de eerste keer toestemming om iets aan je foto's toe te voegen; de app kan je foto's niet bekijken)" : " (map C.R.H), waar andere apps met toegang tot je foto's en je foto-back-up het ook kunnen zien"}. Bij Delen kies je zelf naar wie of welke app het gaat.</li>
-        <li><b>Rooster van iemand anders.</b> Staat je school het in Zermelo toe, dan kun je het rooster van een medeleerling of docent bekijken, en zoeken op klas, docentcode of leerlingnummer, net als bij Alle roosters in Zermelo, en het naast je eigen rooster leggen om te vergelijken. De app laat alleen zien wat Zermelo jou ook laat zien, en bewaart het niet. Gebruik het netjes.</li>
+        <li><b>Rooster van iemand anders.</b> Staat je school het in Zermelo toe, dan kun je het rooster van een medeleerling of docent bekijken, en zoeken op klas, docentcode of leerlingnummer, net als bij Alle roosters in Zermelo, en het naast je eigen rooster leggen om te vergelijken. De app laat alleen zien wat Zermelo jou ook laat zien, en bewaart het niet. Je kunt zelf een naam bij een leerlingnummer zetten om makkelijker te zoeken: die naam bedenk je zelf, staat alleen op deze telefoon en gaat nergens heen. Gebruik het netjes.</li>
         <li><b>Op de achtergrond</b> kijkt de app in het leerlingportaal en Zermelo of er nieuwe cijfers, huiswerk of roosterwijzigingen zijn: ${IOS ? "zo vaak als iOS dat toestaat (meestal een paar keer per dag), hooguit zoals je instelt, en 's nachts niet" : "op wifi standaard elk half uur, op 4G/5G standaard elke 2,5 uur (alleen rooster en cijfers), elke schooldag een uur voor je eerste les, en 's nachts niet"}. Je stelt dit zelf in bij Meer → Datagebruik. Het gaat met je eigen inlog en alleen voor de meldingen die je aan hebt staan.</li>
         <li><b>Uitloggen</b> haalt je inlog en de Zermelo-koppeling weg. Welke cijfers je al hebt geopend, je afgevinkte huiswerk en je reminders blijven op deze telefoon bewaard onder jouw account, zodat ze terugkomen als je weer inlogt. Iemand anders die hier inlogt, ziet ze niet.</li>
         <li><b>Updates.</b> De app staat op GitHub. C.R.H kijkt daar als je de app opent op wifi of er een nieuwe versie is. GitHub krijgt daarbij alleen een gewoon verzoek (met je IP-adres, zoals bij elke website), geen gegevens over jou. ${IOS ? 'Bijwerken gaat via SideStore: de app opent SideStore met de nieuwe versie.' : 'Tik je op Bijwerken, dan downloadt Android de nieuwe versie daar (op Android 9 en ouder doet je browser dat); installeren doe je zelf. Na de update haalt de app alleen die ene download weer weg uit Downloads; andere bestanden kan en zal hij niet aanraken.'}</li>
@@ -6299,7 +6400,7 @@
   function logoutAll() {
     zermeloUnlink();
     stashAccount();
-    ['cp:cache:grades', 'cijferpacks:v1', 'cp:hwdone', 'cp:hwrules', 'cp:hwseen', 'cp:docenten', 'cp:roosterKey', 'cp:zmurl2', 'cp:calcTarget', 'cp:zmAsked', 'cp:abs', 'cp:wk:r', 'cp:wk:hw', 'cp:absSeen', 'cp:absHidden', 'cp:tourDone', 'cp:klas', 'cp:ownHw', 'cp:hwNew', 'cp:lokSeen']
+    ['cp:cache:grades', 'cijferpacks:v1', 'cp:hwdone', 'cp:hwrules', 'cp:hwseen', 'cp:docenten', 'cp:roosterKey', 'cp:zmurl2', 'cp:calcTarget', 'cp:zmAsked', 'cp:abs', 'cp:wk:r', 'cp:wk:hw', 'cp:absSeen', 'cp:absHidden', 'cp:tourDone', 'cp:klas', 'cp:ownHw', 'cp:nicks', 'cp:hwNew', 'cp:lokSeen']
       .forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
     ls.set('cp:cache:grades', null);
     if (Native) Native.logout(); else location.href = '/?logout=true';
@@ -6494,9 +6595,10 @@
           <button class="linkbtn" data-a="ownadd" style="border-bottom:0;padding-bottom:0">+ Zet reminder</button>
         </div>
         ${zm || DEMO ? `<div class="card-box"><div class="setting-h">Rooster van iemand anders</div>
-          <p class="small muted">Zoek op klas (bijv. h2c), docentcode (bijv. stl) of leerlingnummer, zoals bij Alle roosters in Zermelo. Werkt alleen als je school dat in Zermelo toestaat.</p>
+          <p class="small muted">Zoek op klas (bijv. h2c), docentcode (bijv. stl), leerlingnummer of een naam die je zelf bij een nummer zette, zoals bij Alle roosters in Zermelo. Werkt alleen als je school dat in Zermelo toestaat.</p>
           <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input class="inp" id="zm-find" placeholder="Bijv. h2c, stl of 123456" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"><button class="btn" data-a="zmfind">Zoek</button></div>
-          <div data-zmfound></div></div>` : ''}
+          <div data-zmfound></div>
+          <button class="linkbtn" data-a="nicks" style="border-bottom:0;padding-bottom:0;margin-top:6px"></button></div>` : ''}
         <div class="card-box"><div class="setting-h">Zermelo</div>
           ${zm ? `<div class="listrow"><span class="muted">Gekoppeld met</span><b>${esc(zm.school)}${zm.sso ? ' · schoolaccount' : ''}</b></div><button class="linkbtn red" data-a="zmoff" style="border-bottom:0">Ontkoppelen</button>`
             : `<p class="small muted">Koppel Zermelo voor je actuele rooster met uitval.</p><button class="linkbtn" data-a="zmon" style="border-bottom:0">Zermelo koppelen ›</button>`}
@@ -6621,32 +6723,48 @@
         const inp = main.querySelector('#zm-find'), out = main.querySelector('[data-zmfound]');
         /* zoeken zoals Alle roosters in Zermelo: een leerlingnummer opent meteen; een klas geeft de leerlingnummers van
            die klas om uit te kiezen; een docentcode of achternaam geeft de docenten */
-        const pill = (u, label, name) => `<button class="btn ghost" data-zmu="${esc(u)}" data-zmn="${esc(name)}" style="padding:10px 6px;font-size:14px">${esc(label)}</button>`;
+        /* leerling met een eigen naam: die naam op de knop, het nummer klein eronder */
+        const pill = (u, label, name) => { const n = nickOf(u); return `<button class="btn ghost" data-zmu="${esc(u)}" data-zmn="${esc(name)}" style="padding:10px 6px;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis">${n ? `${esc(n)}<small class="muted" style="display:block;font-size:11px;font-weight:600">${esc(u)}</small>` : esc(label)}</button>`; };
+        /* "Jouw namen (3) ›": aantal bijwerken na wijzigen */
+        const nb = main.querySelector('[data-a=nicks]');
+        const nickBtn = () => { const c = Object.keys(nickAll()).length; nb.innerHTML = `Jouw namen bij leerlingnummers${c ? ` <span class="muted" style="font-weight:500">· ${c}</span>` : ''} ›`; };
+        nickBtn();
+        /* na een naam wijzigen: dezelfde zoekopdracht opnieuw tekenen (niet wat er nu in het vak staat) */
+        let lastRun = '';
+        const refresh = () => { nickBtn(); if (out.innerHTML && lastRun) search(lastRun); };
+        nb.onclick = () => nicksSheet(refresh);
+        const openLln = (u, n) => { const p = otherRooster(u, n); if (p) p.onNick = refresh; };
         const grid = h => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px">${h}</div>`;
         let searchNo = 0;
-        const search = async () => {
+        const search = async again => {
           /* raw: met spaties (voor namen als "van der Steen"); q: zonder spaties (klas, code, nummer) */
-          const raw = inp.value.trim().toLowerCase().replace(/\s+/g, ' '), q = raw.replace(/ /g, '');
+          const raw = (typeof again === 'string' ? again : inp.value).trim().toLowerCase().replace(/\s+/g, ' '), q = raw.replace(/ /g, '');
           if (!q) { searchNo++; out.innerHTML = ''; return; } /* leeg zoeken = lijst weer inklappen */
           const no = ++searchNo; /* alleen de laatste zoekopdracht mag de lijst tekenen */
-          if (/^\d{3,}$/.test(q)) { out.innerHTML = ''; otherRooster(q, 'Leerling ' + q); return; }
-          out.innerHTML = '<div class="spinner" style="margin:12px auto"></div>';
+          lastRun = raw;
+          if (/^\d{3,}$/.test(q)) { out.innerHTML = ''; openLln(q, 'Leerling ' + q); return; }
+          /* jouw eigen namen eerst (ook als de zoeklijst van Zermelo niet lukt) */
+          const mine = nickFind(raw);
+          const mineH = mine.length ? `<div class="setting-h sub">Jouw namen</div>` + grid(mine.map(x => pill(x.nr, x.nr, 'Leerling ' + x.nr)).join('')) : '';
+          const wire = () => out.querySelectorAll('[data-zmu]').forEach(b => { b.onclick = () => openLln(b.dataset.zmu, b.dataset.zmn); });
+          out.innerHTML = mineH + '<div class="spinner" style="margin:12px auto"></div>';
+          wire();
           let dir;
-          try { dir = await zmDirectory(); } catch (e) { if (no === searchNo) out.innerHTML = `<div style="margin-top:8px">${errBox(e)}</div>`; return; }
+          try { dir = await zmDirectory(); } catch (e) { if (no === searchNo) { out.innerHTML = mineH + `<div style="margin-top:8px">${errBox(e)}</div>`; wire(); } return; }
           if (no !== searchNo) return;
           const inKlas = dir.students.filter(s => s.klas === q).sort((a, b) => a.nr.localeCompare(b.nr, 'nl', { numeric: true }));
           const klassen = inKlas.length ? [] : [...new Set(dir.students.map(s => s.klas))].filter(k => k.startsWith(q)).sort().slice(0, 18);
           const nameHit = t => { const n = t.name.toLowerCase(); return n.includes(raw) || n.replace(/\s+/g, '').includes(q); };
           const docs = dir.teachers.filter(t => t.code === q || (q.length >= 2 && (t.code.startsWith(q) || nameHit(t)))).slice(0, 12);
-          let h = '';
+          let h = mineH;
           if (inKlas.length) h += `<div class="setting-h sub">Klas ${esc(q.toUpperCase())} · ${inKlas.length} leerlingen</div>` + grid(inKlas.map(s => pill(s.nr, s.nr, 'Leerling ' + s.nr + ' · ' + s.klas.toUpperCase())).join(''));
           if (klassen.length) h += `<div class="setting-h sub">Klassen</div>` + grid(klassen.map(k => `<button class="btn ghost" data-zmklas="${esc(k)}" style="padding:10px 6px;font-size:14px">${esc(k.toUpperCase())}</button>`).join(''));
           if (docs.length) h += `<div class="setting-h sub">Docenten</div>` + docs.map(t => `<button class="linkbtn" data-zmu="${esc(t.code)}" data-zmn="${esc(t.name + ' (' + t.code.toUpperCase() + ')')}">${esc(t.code.toUpperCase())} · ${esc(t.name)} ›</button>`).join('');
           /* inklappen: de lijst weer dichtdoen (en het zoekvak leeg) */
-          const fold = `<button class="linkbtn" data-zmclose style="border-bottom:0;padding-bottom:0;margin-top:6px;text-align:center;color:var(--muted);font-size:14px">Inklappen ⌃</button>`;
-          out.innerHTML = h ? h + fold : '<p class="small muted" style="margin-top:8px">Niets gevonden. Typ een klas (bijv. h2c), een docentcode of een leerlingnummer.</p>' + fold;
-          out.querySelectorAll('[data-zmclose]').forEach(b => { b.onclick = () => { searchNo++; out.innerHTML = ''; inp.value = ''; }; });
-          out.querySelectorAll('[data-zmu]').forEach(b => { b.onclick = () => otherRooster(b.dataset.zmu, b.dataset.zmn); });
+          const fold = `<button class="fold-x" data-zmclose aria-label="Inklappen"><span aria-hidden="true">✕</span></button>`;
+          out.innerHTML = h ? h + fold : '<p class="small muted" style="margin-top:8px">Niets gevonden. Typ een klas (bijv. h2c), een docentcode, een leerlingnummer of een naam die je zelf gaf.</p>' + fold;
+          out.querySelectorAll('[data-zmclose]').forEach(b => { b.onclick = () => { searchNo++; lastRun = ''; out.innerHTML = ''; inp.value = ''; }; });
+          wire();
           out.querySelectorAll('[data-zmklas]').forEach(b => { b.onclick = () => { inp.value = b.dataset.zmklas; search(); }; });
         };
         zf.onclick = search;
@@ -6692,7 +6810,7 @@
     if (pn && !sh.querySelector('.modal')) { pn.closePanel(); return true; }
     const ov = sh.querySelector('.ov:not(.ov-out)'); /* een unbox-scherm dat al aan het vervagen is telt niet meer */
     if (ov) { const nx = ov.querySelector('.ub-next:not([hidden])'); if (nx) nx.click(); return true; }
-    const m = sh.querySelector('.modal');
+    const ms = sh.querySelectorAll('.modal'), m = ms[ms.length - 1]; /* de bovenste (bijv. naam wijzigen boven de lijst) */
     if (m) { m.remove(); return true; }
     /* een stap terug: het tabblad van hiervoor (dat er nog moet zijn); is er geen, dan eerst naar het rooster.
        Pas als ook dat niet kan, sluit de app (MainActivity doet dan finish()) */
