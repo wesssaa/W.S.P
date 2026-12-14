@@ -2483,20 +2483,31 @@
   .ub-card h2 { display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: uppercase; font-size: 20px; animation: pop .4s both; }
   .ub-oms { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .ub-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 4px; min-height: 28px; }
-  .ub-pill { border: 1px solid var(--accent); color: var(--accent-text); border-radius: 20px; padding: 3px 12px; font: 700 12px var(--f-mono); animation: pillup .8s cubic-bezier(.2, .8, .2, 1) both; }
+  .ub-pill { display: inline-flex; align-items: center; justify-content: center; height: 26px; box-sizing: border-box; border: 1px solid var(--accent); color: var(--accent-text); border-radius: 20px; padding: 0 12px; font: 700 12px/1 var(--f-mono); animation: pillup .8s cubic-bezier(.2, .8, .2, 1) both; }
   /* weging, type en datum komen rustig van onder omhoog (langzamer dan de rest, zodat je ze kunt lezen) */
   @keyframes pillup { from { transform: translateY(18px) scale(.9); opacity: 0; } 40% { opacity: 1; } }
   .ub-n { font: 800 88px/1.1 var(--f-display); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
   /* het cijfer slaat neer als een stempel (bij elk cijfer) */
   /* geen vervaging en niet verder vergroot dan 1,5x (meer werd een uitgerekt, wazig plaatje); na afloop wordt het
      cijfer weer gewoon scherp getekend (geen 'both': dat hield het uitgerekte plaatje vast) */
-  .ub-n.stamp { animation: ubstamp .42s cubic-bezier(.5, 0, .6, 1.4); }
-  @keyframes ubstamp { 0% { transform: scale(1); } 35% { transform: scale(1.5) rotate(-6deg) translateY(-8px); } 75% { transform: scale(.94) rotate(1deg); } 100% { transform: none; } }
+  .ub-n.stamp .ub-sp { display: inline-block; animation: ubstamp .4s cubic-bezier(.5, 0, .6, 1.4) backwards; }
+  @keyframes ubstamp { 0% { transform: scale(1.5) rotate(-6deg) translateY(-8px); opacity: 0; } 30% { opacity: 1; } 75% { transform: scale(.94) rotate(1deg); } 100% { transform: none; } }
   .reel { overflow: hidden; width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
   .reel-strip { display: flex; width: max-content; will-change: transform; position: relative; }
   .reel-strip span { flex-shrink: 0; text-align: center; color: var(--fg2); padding: 0 18px; }
   .ub-lbl { min-height: 24px; font: 700 14px var(--f-mono); letter-spacing: .14em; }
   .ub-next { min-width: 160px; }
+  /* SO-blok onder de kaart: komt rustig op nadat het cijfer is neergestempeld */
+  .ub-blok { width: min(84vw, 320px); box-sizing: border-box; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 10px 14px; text-align: center; visibility: hidden; opacity: 0; }
+  .ub-blok.in { visibility: visible; opacity: 1; animation: ubblokin .5s .9s cubic-bezier(.2, .8, .2, 1) backwards; }
+  @keyframes ubblokin { from { opacity: 0; transform: translateY(10px); } }
+  .ub-blok-h { font: 600 12px var(--f-body); color: var(--muted); margin-bottom: 8px; }
+  .ub-blok-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .ub-bcs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .ub-bc { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 28px; box-sizing: border-box; padding: 0 8px; border-radius: 9px; background: var(--surface2); font: 700 14px/1 var(--f-display); }
+  .ub-bc.me { box-shadow: inset 0 0 0 1.5px var(--uc, var(--accent)); color: var(--uc, var(--accent-text)); }
+  .ub-barr { color: var(--muted); font-weight: 700; }
+  .ub-blok-row b { font: 800 22px/1 var(--f-display); }
   /* de knop houdt vanaf het begin zijn plek vrij: zo schuift de kaart niet omhoog als hij verschijnt (dan kwamen de
      ringen en het stof een stukje onder het cijfer vandaan) */
   .ov .ub-next[hidden] { display: block; visibility: hidden; }
@@ -2509,7 +2520,7 @@
   @media (prefers-reduced-motion: reduce) {
     /* "minder beweging" aan op de telefoon: geen omdraaien van het pakje, stempel, ringen of glans;
        het cijfer, de rand en de gloed staan er meteen */
-    .ub-pack, .ub-card.flipin, .sp, .lock i, .flash, .ub-n.stamp, .ub-ltr, .ub-lblin, .ub-holo, .ub-holo::before { animation: none; }
+    .ub-pack, .ub-card.flipin, .sp, .lock i, .flash, .ub-n.stamp .ub-sp, .ub-ltr, .ub-blok.in, .ub-lblin, .ub-holo, .ub-holo::before { animation: none; }
     .flash, .ub-dust, .ub-ring, .ub-shine { display: none; }
     .ub-card.won { animation: none; }
     .ub-card.won::after { animation: none; opacity: 1; }
@@ -3546,8 +3557,8 @@
       ov.addEventListener('click', e => {
         if (e.target.closest('.skip')) return;
         if (stage === 0) open();
-        else if (stage === 0.5) tapQueued = true;
-        else if (stage === 1) finishNow();
+        /* net open: tikken doet even niets (anders sprong een tweede tik op het pakje meteen naar het eind) */
+        else if (stage === 1 && performance.now() - revealAt > 1500) finishNow();
         else if (stage === 2) next();
       });
       const sk = ov.querySelector('.skip');
@@ -3565,16 +3576,30 @@
         pk.classList.add('flipout');
         later(reveal, 260);
       }
-      let tapQueued = false;
+      let revealAt = 0;
+      /* cijfer uit een SO-blok: onder de kaart het blokcijfer met de andere cijfers uit dat blok. Staat er nog een
+         ander nieuw SO van dat blok dicht, dan blijven dat cijfer en het blokcijfer een ? (anders verraad je ze).
+         De plek is er vanaf het begin (onzichtbaar), zodat de kaart niet verspringt als hij verschijnt */
+      function blokBox(real) {
+        const b = g.blok;
+        /* alleen bij een cijfer van dit jaar (een oud jaar opnieuw afspelen: de andere SO's staan niet in allGrades) */
+        if (!b || !allGrades().some(x => x.id === g.id)) return '';
+        const deel = allGrades().filter(x => x.blok && x.blok.key === b.key);
+        const dicht = x => x.id !== g.id && store.init && isNew(x);
+        const hide = deel.some(dicht);
+        /* eerst (onzichtbaar) alles als ?, pas als het cijfer stilstaat de echte cijfers (niets van tevoren in de pagina) */
+        const chips = deel.map(x => `<span class="ub-bc${x.id === g.id ? ' me' : ''}">${!real || dicht(x) ? '?' : esc(dec(x.val))}</span>`).join('');
+        return `<div class="ub-blok" aria-hidden="true"><div class="ub-blok-h">${esc(b.oms)} · telt ${esc(b.w)}× mee</div>
+          <div class="ub-blok-row"><span class="ub-bcs">${chips}</span><span class="ub-barr">→</span><b>${!real || hide ? '?' : esc(dec(b.val))}</b></div></div>`;
+      }
       function reveal() {
         if (stage !== 0.5) return;
         /* overlay intussen weg (bijv. opnieuw getekend): de wachtende code niet laten hangen */
         if (!ov.isConnected) { stage = 3; resolve('done'); return; }
         stage = 1;
-        /* tijdens het omdraaien al nog een keer getikt: na het indraaien meteen het cijfer laten zien */
-        if (tapQueued) later(finishNow, 480);
+        revealAt = performance.now();
         ov.innerHTML = `<div class="ub-card flipin"><h2>${emoji(g.afk)} ${esc(g.vak)}</h2><div class="ub-oms">${esc(g.oms)}</div>
-          <div class="ub-pills"></div><div class="ub-n">?</div><div class="ub-lbl"></div></div><button class="btn ub-next" hidden>Verder</button><div class="tap ub-hint">Tik om door te gaan</div>`;
+          <div class="ub-pills"></div><div class="ub-n">?</div><div class="ub-lbl"></div></div>${blokBox()}<button class="btn ub-next" hidden>Verder</button><div class="tap ub-hint">Tik om door te gaan</div>`;
         const pills = ov.querySelector('.ub-pills');
         PILLS.forEach(([t], k) => later(() => {
           pills.insertAdjacentHTML('beforeend', `<span class="ub-pill">${esc(t)}</span>`);
@@ -3679,16 +3704,22 @@
            stempel, stof, rand en gloed */
         const big = tier === 'gold' || tier === 'goed';
         const word = tier === 'gold' ? 'TOPCIJFER!' : tier === 'goed' ? 'GOED GEDAAN' : tier === 'fail' ? 'ONVOLDOENDE' : 'VOLDOENDE';
-        n.textContent = dec(g.val);
+        /* het cijfer stempelt deel voor deel neer: eerst links, dan rechts (8 en dan ,5; Z en dan G) */
+        const v = dec(g.val), ci = v.indexOf(',');
+        const parts = ci > 0 ? [v.slice(0, ci), v.slice(ci)] : v.length === 2 && LETTERS[v.toUpperCase()] != null ? [...v] : [v];
+        n.innerHTML = parts.map((t, i) => `<span class="ub-sp" style="animation-delay:${(i * .18).toFixed(2)}s">${esc(t)}</span>`).join('');
         n.className = 'ub-n stamp';
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i = 1; i < parts.length; i++) later(() => { if (ov.isConnected) SND.tick(); }, Math.round(i * 180 + 120));
         n.style.color = col;
         ov.querySelector('.ub-lbl').innerHTML = big
           ? `<b style="color:${col}" aria-label="${word}">${[...word].map((ch, i) => `<span class="ub-ltr" aria-hidden="true" style="animation-delay:${(.4 + i * .05).toFixed(2)}s">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')}</b>`
           : `<b class="ub-lblin" style="color:${col}">${word}</b>`;
-        /* alles loopt met CSS-vertragingen (geen timers): doortikken (finishNow) wist de timers, en bij het sluiten
+        /* alles loopt met CSS-vertragingen (alleen de tikjes van de stempeldelen zijn timers): doortikken (finishNow) wist de timers, en bij het sluiten
            worden de animaties gewoon stilgezet */
         card.style.setProperty('--uc', col);
         card.classList.add('won');
+        const bb = ov.querySelector('.ub-blok');
+        if (bb) { bb.outerHTML = blokBox(true); const nb = ov.querySelector('.ub-blok'); nb.style.setProperty('--uc', col); nb.classList.add('in'); nb.removeAttribute('aria-hidden'); }
         if (tier === 'gold') card.classList.add('top');
         /* eerst alleen het cijfer en het geluid; de rand, ringen en het stof een beeldje later (alles in één keer gaf
            een hapering precies op het moment dat het cijfer stilstaat) */
