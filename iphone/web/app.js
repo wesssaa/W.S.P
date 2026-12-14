@@ -2324,7 +2324,7 @@
   .tour-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: -6px; } /* knop dichter op de tekst: meer ruimte voor het uitgelichte vak */
   .ptr { position: absolute; left: 50%; top: calc(86px + env(safe-area-inset-top, 0px)); z-index: 30; width: 38px; height: 38px; border-radius: 19px; background: var(--surface); box-shadow: 0 4px 16px rgba(0,0,0,.25), 0 0 0 1px var(--line); display: grid; place-items: center; color: var(--muted); transform: translate(-50%, -50px); opacity: 0; transition: transform .3s ease, opacity .3s; pointer-events: none; }
   .ptr svg { width: 20px; height: 20px; }
-  .ptr.ready, .ptr.spin { color: var(--accent-text); }
+  .ptr.ready, .ptr.spin, .ptr.settle { color: var(--accent-text); }
   .ptr.spin svg { animation: ptrspin .8s linear infinite; }
   @keyframes ptrspin { to { transform: rotate(360deg); } }
   .updnotes { max-height: 170px; overflow-y: auto; background: var(--surface2); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: var(--fg2, var(--fg)); }
@@ -2436,6 +2436,12 @@
     background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 14%, transparent) 0 6px, transparent 6px 14px), var(--surface);
     color: var(--accent-text); font: 800 15px var(--f-display); letter-spacing: 6px; box-shadow: 0 0 60px var(--accent); animation: charge 1.6s ease-in-out infinite; cursor: pointer; }
   .ub-pack .vk-chip { transform: scale(1.6); }
+  /* openen: het pakje draait een kwartslag weg, de cijferkaart draait verder het beeld in (met een klein naveertje) */
+  .ov.ub { perspective: 900px; }
+  .ub-pack.flipout { animation: ubflipout .26s cubic-bezier(.5, 0, .9, .5) forwards; }
+  @keyframes ubflipout { from { transform: rotateY(0); } to { transform: rotateY(90deg); } }
+  .ub-card.flipin { animation: ubflipin .5s cubic-bezier(.2, .8, .3, 1.15) backwards; }
+  @keyframes ubflipin { from { transform: rotateY(-90deg); } }
   /* geen rand en geen gloed tijdens het rollen: die komen pas als het cijfer stilstaat (zie final). Het cijfer zelf gloeit niet */
   .ub-card { position: relative; z-index: 1; width: min(84vw, 320px); border: 2px solid transparent; border-radius: 22px; background: var(--surface); padding: 22px; text-align: center; --ug: var(--uc); --ugs: 60px; }
   .app.light .ub-card { --ug: color-mix(in srgb, var(--uc) 45%, transparent); --ugs: 44px; }
@@ -2501,9 +2507,9 @@
   @keyframes charge { 50% { transform: scale(1.04); } }
   @keyframes rise { to { transform: translateY(-110vh); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
-    /* "minder beweging" aan op de telefoon: geen schudden, flits over het hele scherm, stempel, ringen of glans;
+    /* "minder beweging" aan op de telefoon: geen omdraaien van het pakje, stempel, ringen of glans;
        het cijfer, de rand en de gloed staan er meteen */
-    .ub-pack, .sp, .lock i, .flash, .ub-n.stamp, .ub-ltr, .ub-lblin, .ub-holo, .ub-holo::before { animation: none; }
+    .ub-pack, .ub-card.flipin, .sp, .lock i, .flash, .ub-n.stamp, .ub-ltr, .ub-lblin, .ub-holo, .ub-holo::before { animation: none; }
     .flash, .ub-dust, .ub-ring, .ub-shine { display: none; }
     .ub-card.won { animation: none; }
     .ub-card.won::after { animation: none; opacity: 1; }
@@ -3007,7 +3013,40 @@
   function spinning(on) {
     spinN = Math.max(0, spinN + (on ? 1 : -1));
     if (!spinN) S.userRefresh = false;
-    refreshBtn.classList.toggle('spin', spinN > 0 && !!S.userRefresh);
+    const want = spinN > 0 && !!S.userRefresh;
+    if (want) spinStart(refreshBtn);
+    else spinStop(refreshBtn);
+  }
+  function spinStart(el) {
+    if (!el || el.classList.contains('spin')) return;
+    clearTimeout(el._spinT);
+    const svg = el.querySelector('svg');
+    if (svg) svg.style.transition = svg.style.transform = '';
+    el.classList.remove('settle');
+    el.classList.add('spin');
+  }
+  /* klaar met draaien: niet ineens terug naar recht, maar de draai rustig afmaken en uitlopen tot hij weer recht staat */
+  function spinStop(el) {
+    const svg = el && el.querySelector('svg');
+    if (!el || !el.classList.contains('spin')) return 0;
+    if (!svg || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.classList.remove('spin'); return 0; }
+    const m = new DOMMatrix(getComputedStyle(svg).transform);
+    let a = Math.atan2(m.b, m.a) * 180 / Math.PI;
+    if (a < 0) a += 360;
+    /* (bijna) niet gedraaid, bijv. er viel niets op te halen: gewoon stoppen, geen nep-draai */
+    if (a < 3) { el.classList.remove('spin'); return 0; }
+    el.classList.remove('spin');
+    el.classList.add('settle');
+    svg.style.transition = 'none';
+    svg.style.transform = `rotate(${a.toFixed(1)}deg)`;
+    void svg.getBoundingClientRect();
+    /* bijna rond: nog een hele draai erbij, anders staat hij te abrupt stil */
+    const to = a > 250 ? 720 : 360, ms = Math.round(Math.min(1300, Math.max(450, (to - a) * 2.6)));
+    svg.style.transition = `transform ${ms}ms cubic-bezier(.3, .7, .35, 1)`;
+    svg.style.transform = `rotate(${to}deg)`;
+    clearTimeout(el._spinT);
+    el._spinT = setTimeout(() => { el.classList.remove('settle'); if (!el.classList.contains('spin')) svg.style.transition = svg.style.transform = ''; }, ms + 40);
+    return ms + 40;
   }
 
   /* Ben je echt uitgelogd bij school? Eén keer los navragen bij het portaal. Een enkele mislukte aanvraag (bijv. net
@@ -3460,7 +3499,7 @@
     woosh() { const c = audio(); if (c) noise(c, .5, .25, 600, 5000); },
     build() { const c = audio(); if (!c) return () => {}; const o = note(c, { type: 'sawtooth', f: 80, f2: 600, dur: 5, vol: .05 }); return () => { try { o.stop(); } catch (e) {} }; },
     /* het pakje gaat open: een kort, zacht plopje (geen zware knal meer) */
-    pop() { const c = audio(); if (!c) return; note(c, { type: 'sine', f: 420, f2: 760, dur: .16, vol: .14 }); },
+    pop() { const c = audio(); if (!c) return; note(c, { type: 'sine', f: 240, f2: 400, dur: .18, vol: .1 }); },
     /* tikje (bij het draaien en de bolletjes): een zachte, ronde druppel */
     tick() { const c = audio(); if (c) note(c, { type: 'sine', f: 900, f2: 420, dur: .05, vol: .09 }); },
     /* vrolijk loopje omhoog */
@@ -3491,7 +3530,7 @@
       const tier = unboxTier(g);
       const PILLS = [[g.weging ? g.weging + '× weging' : 'telt niet mee'], [soortKort(g)], [shortDate(g.datum)]];
       const ov = document.createElement('div');
-      ov.className = 'ov';
+      ov.className = 'ov ub';
       let sparks = '';
       for (let i = 0; i < 16; i++) sparks += `<i class="sp" style="left:${i * 37 % 100}%;animation-delay:${(i % 10) * .2}s"></i>`;
       ov.innerHTML = sparks + `<div class="ub-count">${esc(opts.label || '')}</div><div class="ub-pack"><b>${emoji(g.afk)}</b><span>CIJFER</span></div>
@@ -3507,6 +3546,7 @@
       ov.addEventListener('click', e => {
         if (e.target.closest('.skip')) return;
         if (stage === 0) open();
+        else if (stage === 0.5) tapQueued = true;
         else if (stage === 1) finishNow();
         else if (stage === 2) next();
       });
@@ -3514,11 +3554,26 @@
       if (sk) sk.onclick = e => { e.stopPropagation(); stopBuild(); timers.forEach(clearTimeout); ov.remove(); opts.onSkip(); resolve('skip'); };
       function open() {
         if (stage) return;
-        stage = 1;
+        /* het pakje draait om als een kaart; de achterkant is je cijferkaart. Tijdens het omdraaien (stage 0,5) doet
+           tikken niets */
+        stage = 0.5;
         timers.forEach(clearTimeout);
         stopBuild();
         SND.pop();
-        ov.innerHTML = `<div class="ub-card"><h2>${emoji(g.afk)} ${esc(g.vak)}</h2><div class="ub-oms">${esc(g.oms)}</div>
+        const pk = ov.querySelector('.ub-pack');
+        if (!pk || matchMedia('(prefers-reduced-motion: reduce)').matches) return reveal();
+        pk.classList.add('flipout');
+        later(reveal, 260);
+      }
+      let tapQueued = false;
+      function reveal() {
+        if (stage !== 0.5) return;
+        /* overlay intussen weg (bijv. opnieuw getekend): de wachtende code niet laten hangen */
+        if (!ov.isConnected) { stage = 3; resolve('done'); return; }
+        stage = 1;
+        /* tijdens het omdraaien al nog een keer getikt: na het indraaien meteen het cijfer laten zien */
+        if (tapQueued) later(finishNow, 480);
+        ov.innerHTML = `<div class="ub-card flipin"><h2>${emoji(g.afk)} ${esc(g.vak)}</h2><div class="ub-oms">${esc(g.oms)}</div>
           <div class="ub-pills"></div><div class="ub-n">?</div><div class="ub-lbl"></div></div><button class="btn ub-next" hidden>Verder</button><div class="tap ub-hint">Tik om door te gaan</div>`;
         const pills = ov.querySelector('.ub-pills');
         PILLS.forEach(([t], k) => later(() => {
@@ -7082,11 +7137,12 @@
     ptr.style.transition = '';
     ptr.classList.remove('ready');
     if (go) {
-      ptr.classList.add('spin');
+      spinStart(ptr);
       ptr.style.transform = 'translate(-50%, 18px)';
       buzz(10);
       refreshCurrent(true);
-      setTimeout(() => { ptr.classList.remove('spin'); ptr.style.transform = ''; ptr.style.opacity = ''; }, 1200);
+      /* eerst het icoontje rustig laten uitlopen, dan pas het bolletje wegschuiven */
+      setTimeout(() => { const ms = spinStop(ptr); setTimeout(() => { if (!ptr.classList.contains('spin')) { ptr.style.transform = ''; ptr.style.opacity = ''; } }, ms); }, 1200);
     } else { ptr.style.transform = ''; ptr.style.opacity = ''; }
   });
   main.addEventListener('touchstart', e => {
