@@ -1564,6 +1564,9 @@
   .setting-h.sub { margin-top: 14px; }
   .tag { display: inline-block; font: 700 10px var(--f-mono); padding: 3px 7px; border-radius: 6px; background: var(--accent); color: var(--ink); letter-spacing: .06em; vertical-align: middle; }
   .tag.dim { background: var(--surface2); color: var(--muted); }
+  /* de dag op een afgevinkt huiswerkkaartje (onder "Gemaakt"): goed leesbaar, niet doorgestreept */
+  .tag.hwday { background: color-mix(in srgb, var(--accent) 16%, var(--surface2)); color: var(--fg); text-transform: uppercase; }
+  .hw.past .tag.hwday { background: var(--surface2); color: var(--fg2); }
   .tag.red { background: var(--red); color: #fff; }
 
   /* vakcode als gekleurd label (kleur per vak) */
@@ -1599,7 +1602,8 @@
   .stat.acc b { color: var(--accent-text); }
   /* feitjes-vakje: tikbaar, wisselt met een kort opschuiven; de lijst eronder klapt open zoals de kaarten in Meer */
   .stat.fact { appearance: none; border: 0; border-left: 1px solid var(--line); text-align: left; color: inherit; font: inherit; width: 100%; min-width: 0; cursor: pointer; position: relative; }
-  .stat.fact span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* nooit afkappen met "...": past de tekst niet op één regel, dan gaat hij netjes naar een tweede regel */
+  .stat.fact span { display: block; white-space: normal; overflow-wrap: break-word; line-height: 1.25; padding-right: 4px; }
   .stat.fact .chev { position: absolute; top: 12px; right: 11px; font: 700 15px/1 var(--f-body); font-style: normal; color: var(--muted); display: inline-block; transition: transform .34s cubic-bezier(.2, .8, .2, 1); }
   .stat.fact.open .chev { transform: rotate(90deg); }
   .stat.fact.swap b, .stat.fact.swap span { animation: factin .5s cubic-bezier(.2, .8, .2, 1) both; }
@@ -1626,7 +1630,7 @@
   .vak-h { display: flex; align-items: center; gap: 12px; }
   .vak-h .em { flex-shrink: 0; }
   .vak-h .nm { flex: 1; min-width: 0; }
-  .vak-h .nm b { display: block; font: 700 16px var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vak-h .nm b { display: block; font: 700 16px/1.2 var(--f-display); overflow-wrap: break-word; } /* lange vaknamen op twee regels, niet afkappen */
   .vak-h .nm span { font-size: 12px; color: var(--muted); }
   .rap { text-align: center; }
   .rap span { display: block; font: 600 9px var(--f-mono); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-top: 3px; }
@@ -1998,6 +2002,8 @@
   .ibtn:disabled { opacity: .3; }
   /* gemaakt huiswerk: doorgestreept in de gedempte tekstkleur (geen doorzichtigheid, dan blijft het leesbaar) */
   .hw.isdone .t, .hw.isdone .txt, .hw.isdone .hwl-c, .hw.isdone .hwl-t { color: var(--muted); text-decoration: line-through; }
+  /* de bovenste regel met de labeltjes (dag, TOETS, 2e uur) niet doorstrepen: die moet je nog gewoon kunnen lezen */
+  .hw.isdone .body > .t:first-child { text-decoration: none; }
   /* voorbij (huiswerk, lessen, dagen): rustiger vlak en gedempte kleuren, maar de tekst houdt genoeg contrast (≥ 4.5:1).
      Vroeger: half doorzichtig, en dan werd grijze tekst te grijs */
   .hw.past, .les.gone, .les.pastday, .wkc.past:not(.uit) { background: color-mix(in srgb, var(--surface) 45%, var(--bg)); box-shadow: none; border-color: var(--line); }
@@ -2072,12 +2078,12 @@
   .nc-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex-shrink: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 18%, transparent); }
   .nc-mini { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .nc-mini b { font: 700 15px var(--f-display); }
-  .nc-mini span { font: 500 13px var(--f-body); color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nc-mini span { font: 500 13px/1.3 var(--f-body); color: var(--fg2); overflow-wrap: break-word; }
   .nc-part { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .nc-part + .nc-part { border-top: 1px solid var(--line); padding-top: 10px; }
   .nc-part small { font: 700 13px var(--f-body); color: var(--accent-text); }
   .nc-part b { display: flex; align-items: center; gap: 8px; font: 800 19px var(--f-display); min-width: 0; }
-  .nc-vak { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nc-vak { min-width: 0; overflow-wrap: break-word; line-height: 1.2; }
   .nc-part > span { font: 500 13px var(--f-body); color: var(--fg2); }
   /* "Nu" en "Straks" naast elkaar: het kaartje wordt een stuk minder hoog */
   .nowcard.two { grid-template-columns: 1fr 1fr; gap: 0 14px; }
@@ -2147,6 +2153,19 @@
   .app:not(.light) .wkc:not(.empty) { background: var(--surface2); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
   .app:not(.light) .wkc.now { background: color-mix(in srgb, var(--accent) 24%, var(--surface2)); }
   .app:not(.light) .wkc.empty { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+  /* de regel hierboven (alle vakjes grijs met een dun randje) won ook van project, uitval, toets, keuze-uur en "al
+     geweest", zodat die in donker hun rand of streepjes kwijt waren. Hier krijgen ze die terug, net als in licht */
+  .app:not(.light) .wkc.proj:not(.empty) { background: color-mix(in srgb, var(--accent) 26%, var(--surface2)); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .app.acc-dark:not(.light) .wkc.proj:not(.empty) { box-shadow: inset 0 0 0 1.5px var(--accent-text); }
+  .app:not(.light) .wkc.exam:not(.empty) { box-shadow: inset 0 0 0 1px var(--accent); }
+  .app.acc-dark:not(.light) .wkc.exam:not(.empty) { box-shadow: inset 0 0 0 1px var(--accent-text); }
+  .app:not(.light) .wkc.uit:not(.empty) { background: repeating-linear-gradient(135deg, var(--red-bg) 0 7px, color-mix(in srgb, var(--red) 16%, var(--red-bg)) 7px 10px); box-shadow: none; }
+  .app:not(.light) .wkc.keuze:not(.empty) { background: transparent; box-shadow: none; }
+  .app:not(.light) .wkc.past:not(.uit):not(.proj):not(.keuze):not(.empty) { background: color-mix(in srgb, var(--surface2) 55%, var(--bg)); }
+  .app:not(.light) .wkc.past.proj:not(.empty) { background: color-mix(in srgb, var(--accent) 14%, var(--surface2)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+  /* licht: ook daar wint "alle vakjes met schaduw" van de rand van een toets; project zeker stellen */
+  .app.light .wkc.proj:not(.empty) { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); box-shadow: var(--sh-sm), inset 0 0 0 1.5px var(--accent-text); }
+  .app.light .wkc.exam:not(.empty) { box-shadow: var(--sh-sm), inset 0 0 0 1px var(--accent-text); }
   /* uitval: schuine streepjes, ook zonder kleur herkenbaar */
   .wkc.uit, .les.vervallen { background: repeating-linear-gradient(135deg, var(--red-bg) 0 7px, color-mix(in srgb, var(--red) 16%, var(--red-bg)) 7px 10px); }
   /* vandaag in de weekweergave en het streepje van "nu" */
@@ -2155,7 +2174,7 @@
   /* zwart thema: vandaag duidelijker dan de vakjes zelf (anders bijna dezelfde kleur) */
   /* kolom van vandaag: zacht, zodat hij niet schreeuwt (vooral bij felle kleuren zoals cyaan op zwart) */
   .app:not(.light) .todaycol { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
-  .app:not(.light) .wkc[data-today]:not(.uit):not(.now) { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+  .app:not(.light) .wkc[data-today]:not(.uit):not(.now):not(.proj):not(.keuze) { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
   .nowline { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent); z-index: 3; pointer-events: none; border-radius: 1px; box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent); }
   /* half doorzichtig: valt hij over een pauzetekst, dan kun je die nog redelijk lezen */
   .nowdot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--accent); opacity: .6; z-index: 6; pointer-events: none; }
@@ -2400,7 +2419,6 @@
   /* unboxen (stijl van de Cijferbox-extensie) */
   .ov { position: absolute; inset: 0; z-index: 50; background: color-mix(in srgb, var(--bg) 96%, transparent); display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 14px; overflow: hidden; padding: 20px; }
-  .ov.fail { box-shadow: inset 0 0 200px 40px rgba(255, 77, 77, .55); }
   .ov .skip { position: absolute; right: 16px; bottom: 16px; appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 600 13px var(--f-body); padding: 8px 14px; border-radius: 999px; }
   .ov .tap { color: var(--muted); font-size: 13px; animation: pulse 1.4s ease-in-out infinite; }
   .ub-count { font: 600 11px var(--f-mono); color: var(--muted); letter-spacing: .14em; text-transform: uppercase; min-height: 14px; }
@@ -2408,15 +2426,48 @@
     background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 14%, transparent) 0 6px, transparent 6px 14px), var(--surface);
     color: var(--accent-text); font: 800 15px var(--f-display); letter-spacing: 6px; box-shadow: 0 0 60px var(--accent); animation: charge .25s infinite; cursor: pointer; }
   .ub-pack .vk-chip { transform: scale(1.6); }
-  .ub-card { width: min(84vw, 320px); border: 2px solid var(--accent); border-radius: 22px; background: var(--surface); padding: 22px; text-align: center; box-shadow: 0 0 60px var(--accent); }
+  /* geen rand en geen gloed tijdens het rollen: die komen pas als het cijfer stilstaat (zie final). Het cijfer zelf gloeit niet */
+  .ub-card { position: relative; z-index: 1; width: min(84vw, 320px); border: 2px solid transparent; border-radius: 22px; background: var(--surface); padding: 22px; text-align: center; --ug: var(--uc); --ugs: 60px; }
+  .app.light .ub-card { --ug: color-mix(in srgb, var(--uc) 45%, transparent); --ugs: 44px; }
+  /* cijfer staat stil: gloed komt op als de rand halverwege is, kaart veert mee met de stempel */
+  .ub-card.won { animation: ubglow .9s .35s ease-out both, ubpunch .5s .3s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes ubglow { from { box-shadow: 0 0 0 transparent; } to { box-shadow: 0 0 var(--ugs) var(--ug); } }
+  @keyframes ubpunch { 30% { transform: scale(1.06); } }
+  /* de rand tekent zich vanaf het midden bovenaan naar beide kanten om en sluit onderaan */
+  .ub-edge { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); pointer-events: none; z-index: 2; overflow: visible; }
+  .ub-edge path { fill: none; stroke: var(--uc); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 6px var(--uc)); animation: ubdraw .75s cubic-bezier(.5, 0, .3, 1) forwards; }
+  .app.light .ub-edge path { filter: drop-shadow(0 0 4px var(--ug)); }
+  @keyframes ubdraw { to { stroke-dashoffset: 0; } }
+  /* topcijfer: als de rand rond is, wordt hij een draaiende regenboog. Een groot draaiend vlak achter een masker in de
+     vorm van de rand (geen @property: dat kan iOS pas vanaf 16.4) */
+  .ub-holo { position: absolute; inset: -2px; border-radius: 22px; padding: 2px; overflow: hidden; pointer-events: none; z-index: 2;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: ubin .4s .85s both; }
+  .ub-holo::before { content: ''; position: absolute; left: 50%; top: 50%; width: 700px; height: 700px; margin: -350px 0 0 -350px;
+    background: conic-gradient(#ff5e8a, #ffd34d, #4fd98a, #5aa9ff, #b58cff, #ff5e8a); animation: rot 3s linear infinite; }
+  .ub-card.top .ub-edge { animation: ubout .4s .85s forwards; }
+  @keyframes ubin { from { opacity: 0; } }
+  @keyframes ubout { to { opacity: 0; } }
+  /* glans die over de kaart veegt (7,5 en hoger) */
+  .ub-shine { position: absolute; inset: 0; border-radius: 20px; overflow: hidden; pointer-events: none; z-index: 3; }
+  .ub-shine::before { content: ''; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .5), transparent); transform: skewX(-18deg); animation: ubsweep 1s .65s ease-in-out both; }
+  @keyframes ubsweep { to { left: 130%; } }
+  /* stofwolkje bij de stempel en ringen (schokgolf) vanuit het cijfer; wachten tot de stempel neerkomt */
+  .ub-dust { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: currentColor; pointer-events: none; z-index: 4; animation: ubdust .6s .3s ease-out both; }
+  @keyframes ubdust { 0% { opacity: 0; } 1% { opacity: 1; transform: none; } 100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+  .ub-ring { position: absolute; z-index: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 3px solid currentColor; pointer-events: none; animation: ubring 1s cubic-bezier(.1, .7, .3, 1) both; }
+  @keyframes ubring { 0% { transform: scale(.3); opacity: 0; } 1% { opacity: 1; } 100% { transform: scale(5); opacity: 0; border-width: 1px; } }
+  .ub-ltr { display: inline-block; animation: ubltr .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+  @keyframes ubltr { from { transform: translateY(-26px) scale(.4); opacity: 0; } }
+  .ub-lblin { animation: ubin .25s .3s both; }
   .ub-card h2 { display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: uppercase; font-size: 20px; animation: pop .4s both; }
   .ub-oms { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .ub-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 4px; min-height: 28px; }
   .ub-pill { border: 1px solid var(--accent); color: var(--accent-text); border-radius: 20px; padding: 3px 12px; font: 700 12px var(--f-mono); animation: pop .4s both; }
   .ub-n { font: 800 88px/1.1 var(--f-display); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
-  .ub-n.fin { animation: slam .4s both; text-shadow: 0 0 30px currentColor; }
-  .ub-n.fin.soft { animation: bump .45s cubic-bezier(.3, 1.6, .5, 1) both; }
-  @keyframes bump { 0% { transform: scale(1); } 45% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  /* het cijfer slaat neer als een stempel (bij elk cijfer) */
+  .ub-n.stamp { animation: ubstamp .42s cubic-bezier(.5, 0, .6, 1.4) both; }
+  @keyframes ubstamp { 0% { transform: scale(1); } 35% { transform: scale(1.9) rotate(-8deg) translateY(-10px); filter: blur(1px); } 75% { transform: scale(.9) rotate(1deg); filter: none; } 100% { transform: none; } }
   .reel { overflow: hidden; width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
   .reel-strip { display: flex; width: max-content; will-change: transform; position: relative; }
   .reel-strip span { flex-shrink: 0; text-align: center; color: var(--fg2); padding: 0 18px; }
@@ -2425,17 +2476,18 @@
   .flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: flash .6s ease-out forwards; z-index: 51; }
   @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
   .sp { position: absolute; bottom: -6px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: rise 1.5s linear infinite; }
-  .cf { position: absolute; top: -20px; width: 8px; height: 14px; animation: cffall 2.4s ease-in forwards; }
   .app.shaking { animation: shakeit .12s infinite; }
   @keyframes charge { 25% { transform: rotate(-2deg) scale(1.02); } 75% { transform: rotate(3deg) scale(1.04); } }
-  @keyframes slam { from { transform: scale(3); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } }
   @keyframes shakeit { 20% { transform: translate(-8px, 5px); } 40% { transform: translate(7px, -6px); } 60% { transform: translate(-5px, -3px); } 80% { transform: translate(5px, 6px); } }
   @keyframes rise { to { transform: translateY(-110vh); opacity: 0; } }
-  @keyframes cffall { to { transform: translateY(110vh) rotate(720deg); } }
   @media (prefers-reduced-motion: reduce) {
-    /* "minder beweging" aan op de telefoon: geen schudden, flits over het hele scherm, confetti of inslaand cijfer */
-    .ub-pack, .app.shaking, .sp, .lock i, .flash, .cf, .ub-n.fin { animation: none; }
-    .flash, .cf { display: none; }
+    /* "minder beweging" aan op de telefoon: geen schudden, flits over het hele scherm, stempel, ringen of glans;
+       het cijfer, de rand en de gloed staan er meteen */
+    .ub-pack, .app.shaking, .sp, .lock i, .flash, .ub-n.stamp, .ub-ltr, .ub-lblin, .ub-holo, .ub-holo::before { animation: none; }
+    .flash, .ub-dust, .ub-ring, .ub-shine { display: none; }
+    .ub-card.won { animation: none; box-shadow: 0 0 var(--ugs) var(--ug); }
+    .ub-edge path { animation: none; stroke-dashoffset: 0; }
+    .ub-card.top .ub-edge { animation: none; opacity: 0; }
     .wk > .daybg, .wk > .spanbar { animation: none; }
   }
   .app.acc-dark:not(.light) { --accent-text: color-mix(in srgb, var(--accent) 45%, #fff); }
@@ -3159,6 +3211,15 @@
   };
   const emptyIcon = k => `<svg class="empty-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EMPTY_ICON[k] || EMPTY_ICON.rooster}</svg>`;
   const emptyHtml = (k, title, sub) => `<div class="empty">${emptyIcon(k)}<b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
+  /* uitgelogd bij school en deze week staat nog niet op je telefoon: geen heel scherm "Je bent uitgelogd", maar het
+     vakje bovenaan (via outBar) plus de week die de app het laatst heeft opgehaald, met een tik erheen */
+  function notFetched(name, key, kind, go) {
+    const ks = Object.keys(ls.get('cp:wk:' + name, {}) || {}).map(Number).filter(k => k !== key).sort((a, b) => Math.abs(a - key) - Math.abs(b - key));
+    const k = ks[0];
+    const html = emptyHtml(kind, 'Deze week is nog niet opgehaald', 'Je bent uitgelogd bij school, dus nieuwe dingen ophalen lukt nu niet. Log opnieuw in om deze week te zien.')
+      + (k ? `<button class="linkbtn" data-wkgo="${k}" style="text-align:center;border-bottom:0">Laatst opgehaald: week ${isoWeek(new Date(k))} ›</button>` : '');
+    return { html, bind: () => main.querySelectorAll('[data-wkgo]').forEach(b => { b.onclick = () => go(new Date(+b.dataset.wkgo)); }) };
+  }
   /* laden: grijze vakjes in de vorm van wat er komt (voelt sneller dan een draaiend rondje) */
   const skeleton = kind => {
     const line = (w, h = 10) => `<i class="sk" style="width:${w};height:${h}px"></i>`;
@@ -3282,7 +3343,7 @@
 
   const pass = g => score(g) >= 5.5;
   const gradeClass = g => g.num == null && LETTERS[String(g.val).toUpperCase()] == null ? 'neutral' : pass(g) ? 'good' : 'bad';
-  const unboxTier = g => g.num == null ? (pass(g) ? 'pass' : 'fail') : g.num >= 8.5 ? 'gold' : g.num < 5.5 ? 'fail' : 'pass';
+  const unboxTier = g => g.num == null ? (pass(g) ? 'pass' : 'fail') : g.num >= 8.5 ? 'gold' : g.num >= 7.5 ? 'goed' : g.num < 5.5 ? 'fail' : 'pass';
 
   const statsHTML = g => `<div class="rv-stats"><div><b>${esc(g.weging || '–')}x</b><span>Weging</span></div><div><b>${esc(soortKort(g))}</b><span>Type</span></div><div><b>${esc(shortDate(g.datum))}</b><span>Datum</span></div></div>`;
   function showModal(g) {
@@ -3436,7 +3497,14 @@
         /* lang en ver: in het begin snel, daarna een lange, langzame uitloop (spannend tot het laatst) */
         const R = (a, b) => a + Math.random() * (b - a);
         const N = Math.round(R(36, 52));
-        const rnd = () => dec((1 + Math.random() * 9).toFixed(1));
+        /* een letter-cijfer (V, O, G…) rolt tussen letters, een getal tussen getallen; nooit twee keer hetzelfde naast elkaar */
+        const LET = ['V', 'O', 'G', 'ZG', 'RV', 'ZO'];
+        let prev = null;
+        const rnd = () => {
+          let v;
+          do v = g.num == null ? LET[Math.floor(Math.random() * LET.length)] : dec((1 + Math.random() * 9).toFixed(1)); while (v === prev);
+          return (prev = v);
+        };
         /* het echte cijfer staat op plek 1, met links (plek 0) en rechts nog een willekeurig cijfer: als hij stilstaat
            zie je aan beide kanten een buurcijfer, dus je weet niet of hij nog één verder gaat */
         const vals = [rnd(), dec(g.val)];
@@ -3511,26 +3579,36 @@
       function final() {
         if (stage >= 2) return;
         stage = 2;
-        const n = ov.querySelector('.ub-n');
+        const n = ov.querySelector('.ub-n'), card = ov.querySelector('.ub-card');
         const col = tier === 'gold' ? 'var(--gold)' : tier === 'fail' ? 'var(--red)' : 'var(--good)';
-        const rolled = !!n.querySelector('.reel'); /* na het rollen staat het cijfer al in het midden: alleen even opveren */
+        /* 7,5 en hoger: ringen, glans en de tekst letter voor letter; daaronder alleen stempel, stof, rand en gloed */
+        const big = tier === 'gold' || tier === 'goed';
+        const word = tier === 'gold' ? 'TOPCIJFER!' : tier === 'goed' ? 'GOED GEDAAN' : tier === 'fail' ? 'ONVOLDOENDE' : 'VOLDOENDE';
         n.textContent = dec(g.val);
-        n.className = 'ub-n fin' + (rolled ? ' soft' : '');
+        n.className = 'ub-n stamp';
         n.style.color = col;
-        shake(450);
-        ov.querySelector('.ub-lbl').innerHTML = `<b style="color:${col}">${tier === 'gold' ? 'TOPCIJFER!' : tier === 'fail' ? 'ONVOLDOENDE' : 'VOLDOENDE'}</b>`;
-        if (tier === 'fail') { SND.sad(); ov.classList.add('fail'); buzz(400); }
-        else {
-          tier === 'gold' ? SND.gold() : SND.happy();
-          for (let i = 0; i < 40; i++) {
-            const c = document.createElement('i');
-            c.className = 'cf';
-            c.style.left = (i * 53 % 100) + '%';
-            c.style.background = i % 3 ? col : '#fff';
-            c.style.animationDelay = (i % 12) * .05 + 's';
-            ov.appendChild(c);
-          }
-        }
+        ov.querySelector('.ub-lbl').innerHTML = big
+          ? `<b style="color:${col}">${[...word].map((ch, i) => `<span class="ub-ltr" style="animation-delay:${(.4 + i * .05).toFixed(2)}s">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')}</b>`
+          : `<b class="ub-lblin" style="color:${col}">${word}</b>`;
+        /* alles loopt met CSS-vertragingen (geen timers): doortikken (finishNow) wist de timers, en bij het sluiten
+           worden de animaties gewoon stilgezet */
+        card.style.setProperty('--uc', col);
+        card.classList.add('won');
+        if (tier === 'gold') card.classList.add('top');
+        const w = card.offsetWidth, h = card.offsetHeight, r = 22, o = 1.25, m = w / 2, ra = r - o;
+        const half = sw => `M${m},${o} H${sw ? r : w - r} A${ra},${ra} 0 0 ${sw ? 0 : 1} ${sw ? o : w - o},${r} V${h - r} A${ra},${ra} 0 0 ${sw ? 0 : 1} ${sw ? r : w - r},${h - o} H${m}`;
+        card.insertAdjacentHTML('beforeend', `<svg class="ub-edge" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path pathLength="1" d="${half(0)}"/><path pathLength="1" d="${half(1)}"/></svg>`
+          + (big ? '<i class="ub-shine"></i>' : '') + (tier === 'gold' ? '<i class="ub-holo"></i>' : ''));
+        const oR = ov.getBoundingClientRect(), nR = n.getBoundingClientRect();
+        const cx = nR.left - oR.left + nR.width / 2, cy = nR.top - oR.top + nR.height / 2;
+        const R = (lo, hi) => lo + Math.random() * (hi - lo);
+        let fx = '';
+        for (let i = 0; i < 18; i++) fx += `<i class="ub-dust" style="color:${i % 2 ? col : 'var(--fg2)'};left:${(cx + R(-50, 50)).toFixed(1)}px;top:${(cy + R(20, 40)).toFixed(1)}px;--dx:${R(-80, 80).toFixed(1)}px;--dy:${R(-40, 20).toFixed(1)}px"></i>`;
+        if (big) for (let i = 0; i < (tier === 'gold' ? 3 : 2); i++) fx += `<i class="ub-ring" style="color:${col};left:${cx.toFixed(1)}px;top:${cy.toFixed(1)}px;animation-delay:${(.3 + i * .16).toFixed(2)}s"></i>`;
+        ov.insertAdjacentHTML('beforeend', fx);
+        /* geluid: 5,5 of hoger het fluitje, daaronder de bo-womp */
+        if (tier === 'fail') { SND.sad(); buzz(400); }
+        else tier === 'gold' ? SND.gold() : SND.happy();
         if (opts.onReveal) opts.onReveal();
         const b = ov.querySelector('.ub-next');
         b.hidden = false;
@@ -4327,7 +4405,7 @@
       shell(skeleton('hw'));
       spinning(true);
       try { S.hw[key] = await loadHomework(mon); S.fresh['hw' + key] = S.hw[key].unsure ? Date.now() - 9 * 60000 : Date.now(); if (!S.hw[key].unsure) weekCache.set('hw', key, S.hw[key]); retryGrades(); /* het portaal werkt dus: je bent niet uitgelogd */ }
-      catch (e) { spinning(false); if (S.tab !== 'huiswerk' || S.hwMonday.getTime() !== key) return; return e.message === 'login' ? loginScreen() : shell(errBox(e)); }
+      catch (e) { spinning(false); if (S.tab !== 'huiswerk' || S.hwMonday.getTime() !== key) return; if (e.message === 'login') { const nf = notFetched('hw', key, 'hw', m => { S.hwMonday = m; renderHomework(); }); shell(nf.html); nf.bind(); return; } return shell(errBox(e)); }
       spinning(false);
       if (S.tab !== 'huiswerk' || S.hwMonday.getTime() !== key) return;
     }
@@ -4353,7 +4431,11 @@
       return;
     }
     const byDay = new Map();
-    items.slice().sort((a, b) => (a.date || 0) - (b.date || 0) || (+a.uur || 0) - (+b.uur || 0)).forEach(it => {
+    /* afgevinkt huiswerk zakt naar een eigen stukje "Gemaakt" onderaan; daar staat de dag op het kaartje zelf */
+    const isDoneIt = it => !!(it.gemaakt || done[it.id]);
+    const sorted = items.slice().sort((a, b) => (a.date || 0) - (b.date || 0) || (+a.uur || 0) - (+b.uur || 0));
+    const doneItems = sorted.filter(isDoneIt);
+    sorted.filter(it => !isDoneIt(it)).forEach(it => {
       const k = it.date || 0;
       if (!byDay.has(k)) byDay.set(k, []);
       byDay.get(k).push(it);
@@ -4364,21 +4446,40 @@
     const days = [...byDay.keys()];
     const order = days.filter(k => !isPast(k)).concat(days.filter(isPast));
     let html = '', pastHead = false;
+    /* korte dag voor op een afgevinkt kaartje: "Vandaag", "Morgen" of "di 15 dec" */
+    const dayTag = it => {
+      if (!it.date) return 'zonder datum';
+      const d = new Date(it.date);
+      const n = niceDay(d);
+      return /^(Vandaag|Morgen|Gisteren)$/.test(n) ? n : DAYS_SHORT[d.getDay()] + ' ' + d.getDate() + ' ' + Object.keys(MONTHS).find(k => MONTHS[k] === d.getMonth() && k !== 'maa');
+    };
+    const card = (it, past, withDay) => {
+        const isDone = isDoneIt(it);
+        return `<div class="card-box hw${isDone ? ' isdone' : ''}${past ? ' past' : ''}" data-hwid="${esc(it.id)}"><div class="em">${emoji(it.vak)}</div><div class="body">
+          <div class="t"><span class="vk">${esc(it.vak)}</span>${withDay ? `<span class="tag hwday">${esc(dayTag(it))}</span>` : ''}${it.own ? '<span class="tag dim">EIGEN</span>' : ''}${it.badge ? `<span class="tag red">${it.badge}</span>` : ''}${it.toets ? '<span class="tag">TOETS</span>' : ''}${it.uur ? `<span class="tag dim">${esc(it.uur)}e uur</span>` : ''}</div>
+          ${hwText(it.id, it.onderwerp || 'Huiswerk', it.huiswerk, t => `<div class="t" style="margin-top:2px">${t}</div>`, x => `<div class="txt">${x}</div>`)}
+          <div class="meta">${it.own ? `<button class="bell" data-ownedit="${esc(it.id)}">Aanpassen</button> · ` : ''}${it.docent ? docBtn(it.docent) + ' · ' : ''}<button class="bell${(hwRules.item || {})[it.id] ? ' own' : ''}" data-bell="${esc(it.id)}" data-vak="${esc(it.vak)}">${ICONS.bell} ${isDone ? 'Gemaakt' : esc(ruleLabel(ruleFor(it.id, it.vak)))}</button></div>
+        </div><button class="check${isDone ? ' on' : ''}" data-id="${esc(it.id)}" aria-label="Gemaakt">${isDone ? '✓' : ''}</button></div>`;
+    };
     order.forEach(k => {
       const list = byDay.get(k), past = isPast(k);
       const d = k ? new Date(k) : null;
       if (past && !pastHead) { pastHead = true; html += '<div class="hw-past-h">Al geweest</div>'; }
       html += `<div class="day-h${d && sameDay(d, today) ? ' today' : ''}${past ? ' past' : ''}">${d ? esc(niceDay(d)) : 'Zonder datum'}</div>`;
-      list.forEach(it => {
-        const isDone = it.gemaakt || done[it.id];
-        html += `<div class="card-box hw${isDone ? ' isdone' : ''}${past ? ' past' : ''}"><div class="em">${emoji(it.vak)}</div><div class="body">
-          <div class="t"><span class="vk">${esc(it.vak)}</span>${it.own ? '<span class="tag dim">EIGEN</span>' : ''}${it.badge ? `<span class="tag red">${it.badge}</span>` : ''}${it.toets ? '<span class="tag">TOETS</span>' : ''}${it.uur ? `<span class="tag dim">${esc(it.uur)}e uur</span>` : ''}</div>
-          ${hwText(it.id, it.onderwerp || 'Huiswerk', it.huiswerk, t => `<div class="t" style="margin-top:2px">${t}</div>`, x => `<div class="txt">${x}</div>`)}
-          <div class="meta">${it.own ? `<button class="bell" data-ownedit="${esc(it.id)}">Aanpassen</button> · ` : ''}${it.docent ? docBtn(it.docent) + ' · ' : ''}<button class="bell${(hwRules.item || {})[it.id] ? ' own' : ''}" data-bell="${esc(it.id)}" data-vak="${esc(it.vak)}">${ICONS.bell} ${isDone ? 'Gemaakt' : esc(ruleLabel(ruleFor(it.id, it.vak)))}</button></div>
-        </div><button class="check${isDone ? ' on' : ''}" data-id="${esc(it.id)}" aria-label="Gemaakt">${isDone ? '✓' : ''}</button></div>`;
-      });
+      list.forEach(it => { html += card(it, past, false); });
     });
+    if (doneItems.length) {
+      html += `<div class="hw-past-h">Gemaakt · ${doneItems.length}</div>`;
+      doneItems.forEach(it => { html += card(it, isPast(it.date), true); });
+    }
+    if (!order.length) html = `<p class="small muted" style="text-align:center;margin:14px 0 4px">Alles van deze week is af. Lekker bezig!</p>` + html;
     shell(html + addBtn);
+    /* net verplaatst (afgevinkt of weer aangezet): op de nieuwe plek even oplichten */
+    if (S.hwMoved) {
+      const c = main.querySelector(`[data-hwid="${CSS.escape(S.hwMoved)}"]`);
+      S.hwMoved = null;
+      if (c) c.classList.add('justdone');
+    }
     main.querySelector('[data-a=ownhw]').onclick = () => ownHwSheet(null);
     main.querySelectorAll('[data-ownedit]').forEach(b => { b.onclick = () => ownHwSheet((ls.get('cp:ownHw', []) || []).find(x => 'own-' + x.id === b.dataset.ownedit)); });
     main.querySelectorAll('.check').forEach(b => {
@@ -4400,6 +4501,16 @@
           if (bell && it) bell.innerHTML = `${ICONS.bell} ${isDone ? 'Gemaakt' : esc(ruleLabel(ruleFor(it.id, it.vak)))}`;
         }
         if (nu) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); if (card) { card.classList.remove('justdone'); void card.offsetWidth; card.classList.add('justdone'); } }
+        /* even laten zien dat het is afgevinkt, dan zakt het naar "Gemaakt" (of komt het weer omhoog). Meerdere keren
+           snel achter elkaar tikken = één keer verplaatsen; de lijst blijft op dezelfde hoogte staan */
+        clearTimeout(S.hwMoveT);
+        S.hwMoveT = setTimeout(() => {
+          if (S.tab !== 'huiswerk' || S.hwMonday.getTime() !== key) return;
+          const st = main.scrollTop;
+          S.hwMoved = id;
+          renderHomework();
+          main.scrollTop = st;
+        }, 900);
       };
     });
     main.querySelectorAll('[data-bell]').forEach(b => {
@@ -4767,7 +4878,7 @@
       shell(skeleton('rooster'));
       spinning(true);
       try { S.rooster[key] = await loadRooster(mon); S.fresh['r' + key] = Date.now(); weekCache.set('r', key, S.rooster[key]); pushWidget(); }
-      catch (e) { spinning(false); if (S.tab !== 'rooster' || S.rMonday.getTime() !== key) return; return e.message === 'login' ? loginScreen() : shell(errBox(e)); }
+      catch (e) { spinning(false); if (S.tab !== 'rooster' || S.rMonday.getTime() !== key) return; if (e.message === 'login') { const nf = notFetched('r', key, 'rooster', m => { S.rMonday = m; renderRooster(); }); shell(nf.html); nf.bind(); return; } return shell(errBox(e)); }
       spinning(false);
       if (S.tab !== 'rooster' || S.rMonday.getTime() !== key) return;
     }
