@@ -1603,7 +1603,9 @@
   /* feitjes-vakje: tikbaar, wisselt met een kort opschuiven; de lijst eronder klapt open zoals de kaarten in Meer */
   .stat.fact { appearance: none; border: 0; border-left: 1px solid var(--line); text-align: left; color: inherit; font: inherit; width: 100%; min-width: 0; cursor: pointer; position: relative; }
   /* nooit afkappen met "...": past de tekst niet op één regel, dan gaat hij netjes naar een tweede regel */
-  .stat.fact span { display: block; white-space: normal; overflow-wrap: break-word; line-height: 1.25; padding-right: 4px; }
+  /* altijd één regel (anders wordt de hele balk hoger) en nooit afgekapt met puntjes: past het niet, dan worden de
+     letters iets kleiner (fitFact) */
+  .stat.fact span { display: block; white-space: nowrap; overflow: hidden; line-height: 1.25; padding-right: 4px; }
   .stat.fact .chev { position: absolute; top: 12px; right: 11px; font: 700 15px/1 var(--f-body); font-style: normal; color: var(--muted); display: inline-block; transition: transform .34s cubic-bezier(.2, .8, .2, 1); }
   .stat.fact.open .chev { transform: rotate(90deg); }
   .stat.fact.swap b, .stat.fact.swap span { animation: factin .5s cubic-bezier(.2, .8, .2, 1) both; }
@@ -3796,7 +3798,7 @@
     const gems = data.subjects.map(s => ({ s, g: gemOf(s, p) })).filter(x => x.g != null);
     if (gems.length > 1) {
       const t = gems.reduce((a, c) => c.g > a.g ? c : a);
-      F.push({ k: 'topgem', v: esc(dec(t.g.toFixed(1))), l: A(t.s.afk) + ' · hoogste gem.', t: 'Je hoogste gemiddelde, bij ' + esc(nm(t.s.afk)) });
+      F.push({ k: 'topgem', v: esc(dec(t.g.toFixed(1))), l: A(t.s.afk) + ' · beste gem.', t: 'Je beste gemiddelde, bij ' + esc(nm(t.s.afk)) });
     }
     /* voldoendes: elk los cijfer (ook elke losse SO; het SO-blok zelf is geen gehaald cijfer en telt niet). Een V(oldaan),
        G(oed) en dergelijke telt als voldoende, een O(nvoldoende) als onvoldoende */
@@ -3833,12 +3835,21 @@
     return F[slot % F.length];
   }
   const factInner = f => f ? `<b>${f.v}</b><span>${f.l}</span><i class="chev" aria-hidden="true">›</i>` : `<b>–</b><span>Beste</span>`;
+  /* de tekst onder het getal op één regel houden: zo nodig de letters stapje voor stapje kleiner maken (niet kleiner dan 10px) */
+  function fitFact(el) {
+    const s = el && el.querySelector('span');
+    if (!s) return;
+    s.style.fontSize = '';
+    let f = parseFloat(getComputedStyle(s).fontSize);
+    while (s.scrollWidth > s.clientWidth + 1 && f > 10) { f -= .5; s.style.fontSize = f + 'px'; }
+  }
   /* het vakje vervangen met een korte animatie (zonder de hele pagina opnieuw te tekenen) */
   function swapFact(f) {
     const el = main.querySelector('[data-a=facts]');
     if (!el || !f || el.dataset.k === f.k) return;
     el.dataset.k = f.k; S.factLastK = f.k;
     el.innerHTML = factInner(f);
+    fitFact(el);
     el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
     main.querySelectorAll('.fact-row').forEach(r => r.classList.toggle('on', r.dataset.fk === f.k));
   }
@@ -4116,6 +4127,7 @@
     bindSob(main);
     /* op het feitjes-vakje tikken: de hele lijst schuift eronder open (en weer dicht) */
     const fb = main.querySelector('[data-a=facts]');
+    fitFact(fb);
     if (fb) fb.onclick = () => {
       S.factsOpen = !S.factsOpen;
       fb.classList.toggle('open', S.factsOpen);
