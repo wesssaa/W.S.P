@@ -14,7 +14,7 @@ C.R.H is een onofficiële Android-app voor leerlingen. Je logt in met je eigen s
 - **Cijfers unboxen**: een nieuw cijfer is eerst wazig. Tik erop en het wordt geopend met een animatie en een geluidje (vrolijk bij een voldoende, *bo-womp* bij een onvoldoende).
 - **Alle cijfers per vak**, met je gemiddelde en rapportcijfer, per periode. Bij **Eind** zie je per vak ook de periodecijfers waar je eindcijfer van komt.
 - **Overzicht als plaatje** onderaan Cijfers: kies een periode en alleen je rapportcijfers of ook alle losse cijfers; bij **Eind** per vak periode 1, periode 2, het gemiddelde en je eindcijfer op één rij. Opslaan in je foto's of meteen delen (bijv. via WhatsApp), in de kleuren van je thema. Nog niet geopende cijfers staan er niet op.
-- **Feitjes over je cijfers** bovenaan: je beste cijfer, je hoogste gemiddelde, hoeveel voldoendes (een V telt als voldoende) en meer. Elke keer dat je de app opent een ander; tik erop voor de hele lijst.
+- **Feitjes over je cijfers** bovenaan: je beste cijfer, je beste gemiddelde, hoeveel voldoendes (een V telt als voldoende) en meer. Elke keer dat je de app opent een ander; tik erop voor de hele lijst.
 - **SO-blokken** zoals in het portaal: één cijfer dat meetelt, tik erop en de losse SO's schuiven ernaast.
 - **Wat moet ik halen?** Rekent uit welk cijfer je nodig hebt voor een 5,5 of hoger (en wat je eindcijfer dan wordt), en welk rapportcijfer je nodig hebt voor je eindcijfer.
 - **Ga ik over?** Rekent met de overgangsnormen van school uit of je overgaat, in bespreking komt, of welk vak omhoog moet (klas 1 t/m 3).
