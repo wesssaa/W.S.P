@@ -14,7 +14,9 @@ param(
   [Alias('Canary')][switch]$Beta,
   [string]$Repo = 'W.S.P'
 )
-$Description = 'C.R.H — je cijfers, rooster en huiswerk van school in één app, met cijfers unboxen. Onofficieel, Android.'
+# alleen gewone letters in dit bestand: Windows PowerShell leest het niet als UTF-8, dus — en é worden hier met hun code
+# geschreven (anders kwam er rommel als 'Ã©Ã©n' in de beschrijving op GitHub)
+$Description = "C.R.H $([char]0x2014) je cijfers, rooster en huiswerk van school in $([char]0xE9)$([char]0xE9)n app, met cijfers unboxen. Onofficieel, Android."
 # geen 'Stop': in PowerShell 5.1 wordt foutuitvoer van gh dan een crash; we kijken zelf naar $LASTEXITCODE
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
