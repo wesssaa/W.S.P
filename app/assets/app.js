@@ -25,6 +25,9 @@
   let store = ls.get('cijferpacks:v1', { init: false, seen: {} });
   const saveStore = () => ls.set('cijferpacks:v1', store);
   let done = ls.get('cp:hwdone', {});
+  /* afgevinkt? Jouw eigen keuze gaat voor: 1 = gemaakt, 0 = toch niet gemaakt (ook als school zegt dat het gemaakt is),
+     niets = wat school zegt */
+  const hwIsDone = it => !!it && (done[it.id] != null ? !!done[it.id] : !!it.gemaakt);
 
   /* ---------- helpers ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -326,7 +329,7 @@
   let hwRules = ls.get('cp:hwrules', { def: { m: 'once', d: 1, t: '18:00' }, vak: {}, item: {} });
   function saveRules() {
     ls.set('cp:hwrules', hwRules);
-    try { if (Native && Native.setHwRules) Native.setHwRules(JSON.stringify(Object.assign({}, hwRules, { done: Object.keys(done) }))); } catch (e) {}
+    try { if (Native && Native.setHwRules) Native.setHwRules(JSON.stringify(Object.assign({}, hwRules, { done: Object.keys(done).filter(k => done[k]) }))); } catch (e) {}
   }
   const ruleFor = (id, vak) => (hwRules.item || {})[id] || (hwRules.vak || {})[String(vak).toLowerCase()] || hwRules.def;
   function ruleLabel(r) {
@@ -593,7 +596,7 @@
        staat (bijv. een toets die eruit is gehaald) gaat uit de herinneringen */
     try {
       if (Native && Native.setHwItems) Native.setHwItems(JSON.stringify({ from: wk, to: addDays(monday, 7).getTime(),
-        items: items.filter(it => it.date && !String(it.id).startsWith('own-')).map(it => ({ id: it.id, vak: it.vak, ond: it.onderwerp, date: it.date, toets: !!it.toets, gemaakt: !!it.gemaakt })) }));
+        items: items.filter(it => it.date && !String(it.id).startsWith('own-')).map(it => ({ id: it.id, vak: it.vak, ond: it.onderwerp, date: it.date, toets: !!it.toets, gemaakt: !!it.gemaakt && done[it.id] !== 0 })) }));
     } catch (e) {}
     return items;
   }
@@ -2188,6 +2191,8 @@
   .swipe-area.grades { display: flex; flex-direction: column; gap: 8px; }
   /* lange lijsten: kaarten buiten beeld pas tekenen als je ernaartoe scrolt (sneller openen en soepeler scrollen) */
   .swipe-area.grades > .card-box, .card-box.hw { content-visibility: auto; contain-intrinsic-size: auto 130px; }
+  /* tijdens het verschuiven echte hoogtes (anders meet het glijden en de scrollpositie met een geschatte 130px) */
+  .swipe-area.flip .card-box.hw { content-visibility: visible; }
   .wkc.uit b { text-decoration: line-through; color: var(--red); }
   .wkc.exam { box-shadow: 0 0 0 1px var(--accent) inset; }
   /* huiswerk voor deze les: klein labeltje HW (afgevinkt = grijs met een vinkje) */
@@ -2463,15 +2468,18 @@
   /* stofwolkje bij de stempel en ringen (schokgolf) vanuit het cijfer; wachten tot de stempel neerkomt */
   .ub-dust { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: currentColor; pointer-events: none; z-index: 4; animation: ubdust .6s .3s ease-out both; }
   @keyframes ubdust { 0% { opacity: 0; } 1% { opacity: 1; transform: none; } 100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
-  .ub-ring { position: absolute; z-index: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 3px solid currentColor; pointer-events: none; animation: ubring 1s cubic-bezier(.1, .7, .3, 1) both; }
-  @keyframes ubring { 0% { transform: scale(.3); opacity: 0; } 1% { opacity: 1; } 100% { transform: scale(5); opacity: 0; border-width: 1px; } }
+  .ub-ring { position: absolute; z-index: 0; width: 600px; height: 600px; margin: -300px 0 0 -300px; border-radius: 50%; border: 2px solid currentColor; pointer-events: none; will-change: transform, opacity; animation: ubring 1s cubic-bezier(.1, .7, .3, 1) both; }
+  /* groot getekend en klein begonnen (scherp, en alleen schalen en doorzichtigheid: geen hapering) */
+  @keyframes ubring { 0% { transform: scale(.06); opacity: 0; } 1% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
   .ub-ltr { display: inline-block; animation: ubltr .4s cubic-bezier(.3, 1.6, .5, 1) backwards; }
   @keyframes ubltr { from { transform: translateY(-26px) scale(.4); opacity: 0; } }
   .ub-lblin { animation: ubin .25s .3s backwards; }
   .ub-card h2 { display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: uppercase; font-size: 20px; animation: pop .4s both; }
   .ub-oms { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .ub-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 4px; min-height: 28px; }
-  .ub-pill { border: 1px solid var(--accent); color: var(--accent-text); border-radius: 20px; padding: 3px 12px; font: 700 12px var(--f-mono); animation: pop .4s both; }
+  .ub-pill { border: 1px solid var(--accent); color: var(--accent-text); border-radius: 20px; padding: 3px 12px; font: 700 12px var(--f-mono); animation: pillup .8s cubic-bezier(.2, .8, .2, 1) both; }
+  /* weging, type en datum komen rustig van onder omhoog (langzamer dan de rest, zodat je ze kunt lezen) */
+  @keyframes pillup { from { transform: translateY(18px) scale(.9); opacity: 0; } 40% { opacity: 1; } }
   .ub-n { font: 800 88px/1.1 var(--f-display); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
   /* het cijfer slaat neer als een stempel (bij elk cijfer) */
   /* geen vervaging en niet verder vergroot dan 1,5x (meer werd een uitgerekt, wazig plaatje); na afloop wordt het
@@ -3245,7 +3253,7 @@
          per minuut vanzelf opnieuw proberen (niet vaker: anders blijft hij rondjes draaien als het portaal raar doet) */
       checkOut().then(o => {
         if (!same()) return;
-        if (o) { S.schoolOut = true; redo(); if (!S.loginAsked) promptLogin(); }
+        if (o) { S.schoolOut = true; if (S.loginAsked) redo(); else promptLogin(); } /* promptLogin tekent zelf opnieuw */
         else if (Date.now() - (S.nfRetryAt || 0) > 60000) { S.nfRetryAt = Date.now(); redo(); }
       });
     };
@@ -3513,14 +3521,14 @@
         SND.boom();
         shake(500);
         buzz(250);
-        ov.innerHTML = `<div class="flash"></div><div class="ub-card"><h2>${emoji(g.afk)} ${esc(g.vak)}</h2><div class="ub-oms">${esc(g.oms)}</div>
+        ov.innerHTML = `<div class="ub-card"><h2>${emoji(g.afk)} ${esc(g.vak)}</h2><div class="ub-oms">${esc(g.oms)}</div>
           <div class="ub-pills"></div><div class="ub-n">?</div><div class="ub-lbl"></div></div><button class="btn ub-next" hidden>Verder</button><div class="tap ub-hint">Tik om door te gaan</div>`;
         const pills = ov.querySelector('.ub-pills');
         PILLS.forEach(([t], k) => later(() => {
           pills.insertAdjacentHTML('beforeend', `<span class="ub-pill">${esc(t)}</span>`);
           SND.tick();
-        }, 600 + k * 380)); /* alle drie (ook de datum) ruim op tijd helemaal zichtbaar, voordat het cijfer gaat rollen */
-        later(spinReel, 2500);
+        }, 700 + k * 650)); /* rustig na elkaar omhoog, zodat je ze alle drie (ook de datum) kunt lezen voordat het cijfer gaat rollen */
+        later(spinReel, 3300);
       }
       /* cijfers rollen van links naar rechts voorbij, steeds langzamer, tot het echte cijfer in het midden stopt */
       function spinReel() {
@@ -3630,17 +3638,24 @@
         card.style.setProperty('--uc', col);
         card.classList.add('won');
         if (tier === 'gold') card.classList.add('top');
+        /* eerst alleen het cijfer en het geluid; de rand, ringen en het stof een beeldje later (alles in één keer gaf
+           een hapering precies op het moment dat het cijfer stilstaat) */
+        requestAnimationFrame(() => {
+        if (!ov.isConnected) return;
         const w = card.offsetWidth, h = card.offsetHeight, r = 22, o = 1.25, m = w / 2, ra = r - o;
         const half = sw => `M${m},${o} H${sw ? r : w - r} A${ra},${ra} 0 0 ${sw ? 0 : 1} ${sw ? o : w - o},${r} V${h - r} A${ra},${ra} 0 0 ${sw ? 0 : 1} ${sw ? r : w - r},${h - o} H${m}`;
         card.insertAdjacentHTML('beforeend', `<svg class="ub-edge" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path pathLength="1" d="${half(0)}"/><path pathLength="1" d="${half(1)}"/></svg>`
           + (big ? '<i class="ub-shine"></i>' : '') + (tier === 'gold' ? '<i class="ub-holo"></i>' : ''));
-        const oR = ov.getBoundingClientRect(), nR = n.getBoundingClientRect();
+        const oR = ov.getBoundingClientRect(), nR = n.getBoundingClientRect(), cR = card.getBoundingClientRect();
+        /* stof bij het cijfer; de ringen vanuit het midden van de kaart, zodat ze aan alle kanten even ver uitkomen */
         const cx = nR.left - oR.left + nR.width / 2, cy = nR.top - oR.top + nR.height / 2;
+        const kx = cR.left - oR.left + cR.width / 2, ky = cR.top - oR.top + cR.height / 2;
         const R = (lo, hi) => lo + Math.random() * (hi - lo);
         let fx = '';
-        for (let i = 0; i < 18; i++) fx += `<i class="ub-dust" style="color:${i % 2 ? col : 'var(--fg2)'};left:${(cx + R(-50, 50)).toFixed(1)}px;top:${(cy + R(20, 40)).toFixed(1)}px;--dx:${R(-80, 80).toFixed(1)}px;--dy:${R(-40, 20).toFixed(1)}px"></i>`;
-        if (tier !== 'fail') for (let i = 0; i < (tier === 'gold' ? 3 : 2); i++) fx += `<i class="ub-ring" style="color:${col};left:${cx.toFixed(1)}px;top:${cy.toFixed(1)}px;animation-delay:${(.3 + i * .16).toFixed(2)}s"></i>`;
+        for (let i = 0; i < 12; i++) fx += `<i class="ub-dust" style="color:${i % 2 ? col : 'var(--fg2)'};left:${(cx + R(-50, 50)).toFixed(1)}px;top:${(cy + R(20, 40)).toFixed(1)}px;--dx:${R(-80, 80).toFixed(1)}px;--dy:${R(-40, 20).toFixed(1)}px"></i>`;
+        if (tier !== 'fail') for (let i = 0; i < (tier === 'gold' ? 3 : 2); i++) fx += `<i class="ub-ring" style="color:${col};left:${kx.toFixed(1)}px;top:${ky.toFixed(1)}px;animation-delay:${(.3 + i * .16).toFixed(2)}s"></i>`;
         ov.insertAdjacentHTML('beforeend', fx);
+        });
         /* geluid: 5,5 of hoger het fluitje, daaronder de bo-womp */
         if (tier === 'fail') { SND.sad(); buzz(400); }
         else tier === 'gold' ? SND.gold() : SND.happy();
@@ -4484,7 +4499,7 @@
     }
     const byDay = new Map();
     /* afgevinkt huiswerk zakt naar een eigen stukje "Gemaakt" onderaan; daar staat de dag op het kaartje zelf */
-    const isDoneIt = it => !!(it.gemaakt || done[it.id]);
+    const isDoneIt = hwIsDone;
     const sorted = items.slice().sort((a, b) => (a.date || 0) - (b.date || 0) || (+a.uur || 0) - (+b.uur || 0));
     const doneItems = sorted.filter(isDoneIt);
     sorted.filter(it => !isDoneIt(it)).forEach(it => {
@@ -4538,6 +4553,8 @@
     if (S.hwFlip) {
       const f = S.hwFlip;
       S.hwFlip = null;
+      const sa = main.querySelector('.swipe-area');
+      if (sa) { sa.classList.add('flip'); setTimeout(() => sa.classList.remove('flip'), 700); }
       main.scrollTop = f.st;
       const moved = [];
       main.querySelectorAll('[data-hwid]').forEach(c => {
@@ -4564,14 +4581,15 @@
     main.querySelectorAll('.check').forEach(b => {
       b.onclick = () => {
         const id = b.dataset.id;
-        const nu = !done[id];
-        if (done[id]) delete done[id]; else done[id] = 1;
+        const it = items.find(x => x.id === id), card = b.closest('.card-box');
+        /* ook iets dat school al als gemaakt heeft staan kun je weer uitvinken (dan onthouden als 0) */
+        const nu = !hwIsDone(it || { id });
+        if (nu) done[id] = 1; else if (it && it.gemaakt) done[id] = 0; else delete done[id];
         ls.set('cp:hwdone', done);
         saveRules();
         buzz(15);
         /* alleen dit kaartje bijwerken (niet het hele tabblad opnieuw tekenen: dat verschoof soms de lijst) */
-        const it = items.find(x => x.id === id), card = b.closest('.card-box');
-        const isDone = !!(it && it.gemaakt) || !!done[id];
+        const isDone = nu;
         b.classList.toggle('on', isDone);
         b.textContent = isDone ? '✓' : '';
         if (card) {
@@ -4996,7 +5014,7 @@
         return exact ? String(it.uur) === String(l.uur) : first === l;
       });
       if (!mine.length) return null;
-      return { done: mine.every(it => it.gemaakt || done[it.id]), items: mine };
+      return { done: mine.every(hwIsDone), items: mine };
     };
     const hwTag = (d, l) => { const h = hwFor(d, l); return h ? `<span class="tag hwt${h.done ? ' done' : ''}">${h.done ? '✓ ' : ''}HW</span>` : ''; };
     const hwBadge = (d, l) => { const h = hwFor(d, l); return h ? `<u class="hwb${h.done ? ' done' : ''}">HW</u>` : ''; };
@@ -5005,7 +5023,7 @@
       const h = hwFor(d, l);
       if (!h) return '';
       return `<div class="setting-h sub">Huiswerk</div>` + h.items.map(it => {
-        const ok = it.gemaakt || done[it.id];
+        const ok = hwIsDone(it);
         const tags = `${it.toets ? '<span class="tag">TOETS</span> ' : ''}${it.own ? '<span class="tag dim">EIGEN</span> ' : ''}`, okTag = ok ? ' <span class="tag dim">✓ GEMAAKT</span>' : '';
         return `<div class="hw-in-les${ok ? ' isdone' : ''}">${hwText('les-' + it.id, it.onderwerp || 'Huiswerk', it.huiswerk, t => `<div class="t">${tags}<b>${t}</b>${okTag}</div>`, x => `<div class="txt">${x}</div>`)}</div>`;
       }).join('') + '<button class="linkbtn" data-a="tohw" style="border-bottom:0">Naar Huiswerk ›</button>';
