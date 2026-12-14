@@ -2434,7 +2434,7 @@
   .ub-count { font: 600 11px var(--f-mono); color: var(--muted); letter-spacing: .14em; text-transform: uppercase; min-height: 14px; }
   .ub-pack { width: 170px; height: 240px; border: 2px solid var(--accent); border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
     background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 14%, transparent) 0 6px, transparent 6px 14px), var(--surface);
-    color: var(--accent-text); font: 800 15px var(--f-display); letter-spacing: 6px; box-shadow: 0 0 60px var(--accent); animation: charge .25s infinite; cursor: pointer; }
+    color: var(--accent-text); font: 800 15px var(--f-display); letter-spacing: 6px; box-shadow: 0 0 60px var(--accent); animation: charge 1.6s ease-in-out infinite; cursor: pointer; }
   .ub-pack .vk-chip { transform: scale(1.6); }
   /* geen rand en geen gloed tijdens het rollen: die komen pas als het cijfer stilstaat (zie final). Het cijfer zelf gloeit niet */
   .ub-card { position: relative; z-index: 1; width: min(84vw, 320px); border: 2px solid transparent; border-radius: 22px; background: var(--surface); padding: 22px; text-align: center; --ug: var(--uc); --ugs: 60px; }
@@ -2497,14 +2497,13 @@
   .flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: flash .6s ease-out forwards; z-index: 51; }
   @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
   .sp { position: absolute; bottom: -6px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: rise 1.5s linear infinite; }
-  .app.shaking { animation: shakeit .12s infinite; }
-  @keyframes charge { 25% { transform: rotate(-2deg) scale(1.02); } 75% { transform: rotate(3deg) scale(1.04); } }
-  @keyframes shakeit { 20% { transform: translate(-8px, 5px); } 40% { transform: translate(7px, -6px); } 60% { transform: translate(-5px, -3px); } 80% { transform: translate(5px, 6px); } }
+  /* het pakje trilt niet meer, maar 'ademt' rustig (groter en kleiner) tot je het opent */
+  @keyframes charge { 50% { transform: scale(1.04); } }
   @keyframes rise { to { transform: translateY(-110vh); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
     /* "minder beweging" aan op de telefoon: geen schudden, flits over het hele scherm, stempel, ringen of glans;
        het cijfer, de rand en de gloed staan er meteen */
-    .ub-pack, .app.shaking, .sp, .lock i, .flash, .ub-n.stamp, .ub-ltr, .ub-lblin, .ub-holo, .ub-holo::before { animation: none; }
+    .ub-pack, .sp, .lock i, .flash, .ub-n.stamp, .ub-ltr, .ub-lblin, .ub-holo, .ub-holo::before { animation: none; }
     .flash, .ub-dust, .ub-ring, .ub-shine { display: none; }
     .ub-card.won { animation: none; }
     .ub-card.won::after { animation: none; opacity: 1; }
@@ -3460,7 +3459,8 @@
   const SND = {
     woosh() { const c = audio(); if (c) noise(c, .5, .25, 600, 5000); },
     build() { const c = audio(); if (!c) return () => {}; const o = note(c, { type: 'sawtooth', f: 80, f2: 600, dur: 5, vol: .05 }); return () => { try { o.stop(); } catch (e) {} }; },
-    boom() { const c = audio(); if (!c) return; noise(c, 1.2, .6, 3000, 60); note(c, { type: 'sine', f: 90, f2: 30, dur: .8, vol: .5 }); },
+    /* het pakje gaat open: een kort, zacht plopje (geen zware knal meer) */
+    pop() { const c = audio(); if (!c) return; note(c, { type: 'sine', f: 420, f2: 760, dur: .16, vol: .14 }); },
     /* tikje (bij het draaien en de bolletjes): een zachte, ronde druppel */
     tick() { const c = audio(); if (c) note(c, { type: 'sine', f: 900, f2: 420, dur: .05, vol: .09 }); },
     /* vrolijk loopje omhoog */
@@ -3512,15 +3512,12 @@
       });
       const sk = ov.querySelector('.skip');
       if (sk) sk.onclick = e => { e.stopPropagation(); stopBuild(); timers.forEach(clearTimeout); ov.remove(); opts.onSkip(); resolve('skip'); };
-      function shake(ms) { app.classList.add('shaking'); setTimeout(() => app.classList.remove('shaking'), ms); }
       function open() {
         if (stage) return;
         stage = 1;
         timers.forEach(clearTimeout);
         stopBuild();
-        SND.boom();
-        shake(500);
-        buzz(250);
+        SND.pop();
         ov.innerHTML = `<div class="ub-card"><h2>${emoji(g.afk)} ${esc(g.vak)}</h2><div class="ub-oms">${esc(g.oms)}</div>
           <div class="ub-pills"></div><div class="ub-n">?</div><div class="ub-lbl"></div></div><button class="btn ub-next" hidden>Verder</button><div class="tap ub-hint">Tik om door te gaan</div>`;
         const pills = ov.querySelector('.ub-pills');
