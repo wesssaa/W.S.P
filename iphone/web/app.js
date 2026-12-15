@@ -2381,6 +2381,12 @@
   /* titel bovenin bij een ander tabblad */
   .tswap { animation: tswap .34s cubic-bezier(.2, .8, .2, 1) both; }
   @keyframes tswap { from { opacity: 0; transform: translateY(10px); filter: blur(2px); } }
+  /* titel wisselen bij een ander tabblad: oud schuift weg, nieuw komt van dezelfde kant als het scherm */
+  header h1 { position: relative; }
+  .tin { display: inline-block; animation: tin .36s cubic-bezier(.2, .8, .2, 1) both; }
+  .tout { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; animation: tout .26s cubic-bezier(.4, 0, .6, 1) forwards; }
+  @keyframes tin { from { opacity: 0; transform: translateX(calc(var(--d) * 44px)); } }
+  @keyframes tout { to { opacity: 0; transform: translateX(calc(var(--d) * -44px)); } }
   @media (prefers-reduced-motion: reduce) { .tswap { animation: none; } }
   @keyframes mgrow { from { transform: scale(.82); opacity: 0; } }
   /* dichtgaan: een stille kopie van het venster krimpt en vervaagt (zie Element.prototype.remove) */
@@ -2868,12 +2874,21 @@
 
   const MONTH_FULL = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
   function setHeader(t) {
-    /* andere titel (ander tabblad): de nieuwe schuift rustig omhoog in beeld in plaats van in één keer te verspringen */
+    /* andere titel (ander tabblad): het oude woord schuift weg en het nieuwe komt binnen, dezelfde kant op als het
+       scherm (tabblad rechts ervan: van rechts naar links). Zonder richting schuift het nieuwe rustig omhoog in beeld */
     if (title.dataset.t !== t) {
-      const had = title.dataset.t != null;
+      const had = title.dataset.t != null, old = title.dataset.t, dir = S.titleDir || 0;
+      S.titleDir = 0;
       title.dataset.t = t;
-      title.innerHTML = t;
-      if (had) { title.classList.remove('tswap'); void title.offsetWidth; title.classList.add('tswap'); }
+      clearTimeout(title._tw);
+      title.classList.remove('tswap');
+      if (had && dir && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        title.innerHTML = `<span class="tin" style="--d:${dir}">${t}</span><span class="tout" aria-hidden="true" style="--d:${dir}">${old}</span>`;
+        title._tw = setTimeout(() => { if (title.dataset.t === t) title.innerHTML = t; }, 420);
+      } else {
+        title.innerHTML = t;
+        if (had) { void title.offsetWidth; title.classList.add('tswap'); }
+      }
     }
     const d = now();
     /* welkom met je voornaam (uit het portaal), anders alleen de datum */
@@ -2984,6 +2999,8 @@
       ghost.appendChild(old);
       app.appendChild(ghost);
     }
+    /* de titel bovenaan schuift dezelfde kant op als het scherm (ook bij vegen) */
+    S.titleDir = S.tab !== tab && from >= 0 && to >= 0 ? (to > from ? 1 : -1) : 0;
     S.tab = tab;
     main.scrollTop = 0;
     if (still) { const p = sh.querySelector('nav.tabs .tabpill'); if (p) p.classList.add('instant'); } /* het bolletje springt meteen mee */
@@ -4836,7 +4853,7 @@
 
   /* komende lessen uit alle geladen weken naar de widget op het startscherm */
   function pushWidget() {
-    setHeader(title.innerHTML); /* rooster geladen: nu is ook je klas bekend (bovenin naast je naam) */
+    setHeader(title.dataset.t || title.innerHTML); /* rooster geladen: nu is ook je klas bekend (bovenin naast je naam) */
     if (!Native || !Native.setRoosterCache) return;
     const n = now().getTime(), out = [];
     Object.values(S.rooster).forEach(days => (days || []).forEach(d => (d.lessons || []).forEach(l => {
