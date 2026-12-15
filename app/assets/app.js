@@ -2870,7 +2870,14 @@
   }
   sh.querySelector('nav.tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]');
-    if (b) go(b.dataset.tab);
+    if (!b) return;
+    /* nog een keer op het tabblad waar je al bent: niet de hele pagina opnieuw opbouwen (dat flitste, bijv. bij
+       Huiswerk), alleen rustig terug naar boven. Bij Cijfers in een andere periode wel terug naar de huidige */
+    if (b.dataset.tab === S.tab && !(S.tab === 'cijfers' && S.ovPeriod && S.ovPeriod !== S.ovCur)) {
+      main.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
+    go(b.dataset.tab);
   });
   refreshBtn.addEventListener('click', () => refreshCurrent(true));
 
@@ -4219,6 +4226,7 @@
       return;
     }
     if (!S.ovPeriod || data.periods.indexOf(S.ovPeriod) < 0) S.ovPeriod = data.current;
+    S.ovCur = data.current;
     const p = S.ovPeriod;
     const inP = allGrades().filter(g => g.p === p);
     const gems = data.subjects.map(s => toNum((s.periods[p] || {}).gem)).filter(n => n != null);
