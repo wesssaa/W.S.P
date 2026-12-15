@@ -2884,13 +2884,16 @@
       title.dataset.t = t;
       clearTimeout(title._tw);
       title.classList.remove('tswap');
+      title.style.webkitMaskImage = title.style.maskImage = '';
       if (had && dir && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         title.innerHTML = `<span class="tin" style="--d:${dir}">${t}</span><span class="tout" aria-hidden="true" style="--d:${dir}">${old}</span>`;
         /* het nieuwe woord duwt het oude weg: allebei precies even ver en even snel, met een vaste ruimte ertussen */
-        const [a, b] = title.children, x = Math.max(a.offsetWidth, b.offsetWidth) + 16 + 'px';
+        const [a, b] = title.children, mw = Math.max(a.offsetWidth, b.offsetWidth), x = mw + 16 + 'px';
         a.style.setProperty('--x', x); b.style.setProperty('--x', x);
+        /* rechts van het woord loopt het zacht uit: wat daar naar buiten (of binnen) schuift, vervaagt op die plek */
+        title.style.webkitMaskImage = title.style.maskImage = `linear-gradient(90deg, #000 ${mw}px, transparent ${mw + 26}px)`;
         /* opruimen als de beweging echt klaar is (een zwaar scherm kan de start een beeldje uitstellen); met een vangnet */
-        const done = () => { clearTimeout(title._tw); if (title.dataset.t === t && a.isConnected) title.innerHTML = t; };
+        const done = () => { clearTimeout(title._tw); if (title.dataset.t === t && a.isConnected) { title.innerHTML = t; title.style.webkitMaskImage = title.style.maskImage = ''; } };
         a.addEventListener('animationend', done, { once: true });
         title._tw = setTimeout(done, 1500);
       } else {
