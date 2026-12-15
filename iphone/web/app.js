@@ -2381,12 +2381,14 @@
   /* titel bovenin bij een ander tabblad */
   .tswap { animation: tswap .34s cubic-bezier(.2, .8, .2, 1) both; }
   @keyframes tswap { from { opacity: 0; transform: translateY(10px); filter: blur(2px); } }
-  /* titel wisselen bij een ander tabblad: oud schuift weg, nieuw komt van dezelfde kant als het scherm */
+  /* titel wisselen bij een ander tabblad: het nieuwe woord duwt het oude weg (geen vervagen), dezelfde kant op als het
+     scherm. De titel knipt af wat buiten de kop valt */
   header h1 { position: relative; }
-  .tin { display: inline-block; animation: tin .36s cubic-bezier(.2, .8, .2, 1) both; }
-  .tout { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; animation: tout .26s cubic-bezier(.4, 0, .6, 1) forwards; }
-  @keyframes tin { from { opacity: 0; transform: translateX(calc(var(--d) * 44px)); } }
-  @keyframes tout { to { opacity: 0; transform: translateX(calc(var(--d) * -44px)); } }
+  .tin, .tout { animation: .4s cubic-bezier(.4, 0, .2, 1) both; }
+  .tin { display: inline-block; animation-name: tin; }
+  .tout { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; animation-name: tout; }
+  @keyframes tin { from { transform: translateX(calc(var(--d) * var(--x, 120px))); } }
+  @keyframes tout { to { transform: translateX(calc(var(--d) * var(--x, 120px) * -1)); } }
   @media (prefers-reduced-motion: reduce) { .tswap { animation: none; } }
   @keyframes mgrow { from { transform: scale(.82); opacity: 0; } }
   /* dichtgaan: een stille kopie van het venster krimpt en vervaagt (zie Element.prototype.remove) */
@@ -2884,7 +2886,13 @@
       title.classList.remove('tswap');
       if (had && dir && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         title.innerHTML = `<span class="tin" style="--d:${dir}">${t}</span><span class="tout" aria-hidden="true" style="--d:${dir}">${old}</span>`;
-        title._tw = setTimeout(() => { if (title.dataset.t === t) title.innerHTML = t; }, 420);
+        /* het nieuwe woord duwt het oude weg: allebei precies even ver en even snel, met een vaste ruimte ertussen */
+        const [a, b] = title.children, x = Math.max(a.offsetWidth, b.offsetWidth) + 16 + 'px';
+        a.style.setProperty('--x', x); b.style.setProperty('--x', x);
+        /* opruimen als de beweging echt klaar is (een zwaar scherm kan de start een beeldje uitstellen); met een vangnet */
+        const done = () => { clearTimeout(title._tw); if (title.dataset.t === t && a.isConnected) title.innerHTML = t; };
+        a.addEventListener('animationend', done, { once: true });
+        title._tw = setTimeout(done, 1500);
       } else {
         title.innerHTML = t;
         if (had) { void title.offsetWidth; title.classList.add('tswap'); }
