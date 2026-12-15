@@ -2445,14 +2445,12 @@
   /* geen rand en geen gloed tijdens het rollen: die komen pas als het cijfer stilstaat (zie final). Het cijfer zelf gloeit niet */
   .ub-card { position: relative; z-index: 1; width: min(84vw, 320px); border: 2px solid transparent; border-radius: 22px; background: var(--surface); padding: 22px; text-align: center; --ug: var(--uc); --ugs: 60px; }
   .app.light .ub-card { --ug: color-mix(in srgb, var(--uc) 45%, transparent); --ugs: 44px; }
-  /* cijfer staat stil: gloed komt op als de rand halverwege is, kaart veert mee met de stempel */
-  .ub-card.won { animation: ubpunch .5s .3s cubic-bezier(.3, 1.6, .5, 1); }
+  /* cijfer staat stil: gloed komt op als de rand halverwege is */
   /* de gloed ligt klaar op een laagje erachter en komt op door alleen de doorzichtigheid te veranderen (geen schaduw
      die elk beeldje opnieuw getekend moet worden: dat haperde) */
   .ub-card::after { content: ''; position: absolute; inset: -2px; border-radius: 22px; box-shadow: 0 0 var(--ugs) var(--ug); opacity: 0; pointer-events: none; z-index: -1; }
   .ub-card.won::after { animation: ubglowin .9s .35s ease-out forwards; }
   @keyframes ubglowin { to { opacity: 1; } }
-  @keyframes ubpunch { 30% { transform: scale(1.06); } }
   /* de rand tekent zich vanaf het midden bovenaan naar beide kanten om en sluit onderaan */
   .ub-edge { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); pointer-events: none; z-index: 2; overflow: visible; }
   .ub-edge path { fill: none; stroke: var(--uc); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: ubdraw .75s cubic-bezier(.5, 0, .3, 1) forwards; }
@@ -2471,9 +2469,7 @@
   .ub-shine { position: absolute; inset: 0; border-radius: 20px; overflow: hidden; pointer-events: none; z-index: 3; }
   .ub-shine::before { content: ''; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .5), transparent); transform: skewX(-18deg); animation: ubsweep 1s .65s ease-in-out both; }
   @keyframes ubsweep { to { left: 130%; } }
-  /* stofwolkje bij de stempel en ringen (schokgolf) vanuit het cijfer; wachten tot de stempel neerkomt */
-  .ub-dust { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: currentColor; pointer-events: none; z-index: 4; animation: ubdust .6s .3s ease-out both; }
-  @keyframes ubdust { 0% { opacity: 0; } 1% { opacity: 1; transform: none; } 100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+  /* ringen (schokgolf) vanuit het midden van de kaart */
   .ub-ring { position: absolute; z-index: 0; width: 600px; height: 600px; margin: -300px 0 0 -300px; border-radius: 50%; border: 2px solid currentColor; pointer-events: none; will-change: transform, opacity; animation: ubring 1s cubic-bezier(.1, .7, .3, 1) both; }
   /* groot getekend en klein begonnen (scherp, en alleen schalen en doorzichtigheid: geen hapering) */
   @keyframes ubring { 0% { transform: scale(.06); opacity: 0; } 1% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
@@ -2487,19 +2483,15 @@
   /* weging, type en datum komen rustig van onder omhoog (langzamer dan de rest, zodat je ze kunt lezen) */
   @keyframes pillup { from { transform: translateY(18px) scale(.9); opacity: 0; } 40% { opacity: 1; } }
   .ub-n { font: 800 88px/1.1 var(--f-display); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
-  /* het cijfer slaat neer als een stempel (bij elk cijfer) */
-  /* geen vervaging en niet verder vergroot dan 1,5x (meer werd een uitgerekt, wazig plaatje); na afloop wordt het
-     cijfer weer gewoon scherp getekend (geen 'both': dat hield het uitgerekte plaatje vast) */
-  .ub-n.stamp .ub-sp { display: inline-block; animation: ubstamp .4s cubic-bezier(.5, 0, .6, 1.4) backwards; }
-  @keyframes ubstamp { 0% { transform: scale(1.5) rotate(-6deg) translateY(-8px); opacity: 0; } 30% { opacity: 1; } 75% { transform: scale(.94) rotate(1deg); } 100% { transform: none; } }
+
   .reel { overflow: hidden; width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
   .reel-strip { display: flex; width: max-content; will-change: transform; position: relative; }
   .reel-strip span { flex-shrink: 0; text-align: center; color: var(--fg2); padding: 0 18px; }
   .ub-lbl { min-height: 24px; font: 700 14px var(--f-mono); letter-spacing: .14em; }
   .ub-next { min-width: 160px; }
-  /* SO-blok onder de kaart: komt rustig op nadat het cijfer is neergestempeld */
-  .ub-blok { width: min(84vw, 320px); box-sizing: border-box; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 10px 14px; text-align: center; visibility: hidden; opacity: 0; }
-  .ub-blok.in { visibility: visible; opacity: 1; animation: ubblokin .5s .9s cubic-bezier(.2, .8, .2, 1) backwards; }
+  /* SO-blok onder de kaart: schuift rustig open als alles uitgespeeld is */
+  .ub-blok { width: min(84vw, 320px); box-sizing: border-box; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 10px 14px; text-align: center; }
+  .ub-next.show { animation: ubblokin .4s cubic-bezier(.2, .8, .2, 1) backwards; }
   @keyframes ubblokin { from { opacity: 0; transform: translateY(10px); } }
   .ub-blok-h { font: 600 12px var(--f-body); color: var(--muted); margin-bottom: 8px; }
   .ub-blok-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -2509,7 +2501,7 @@
   .ub-barr { color: var(--muted); font-weight: 700; }
   .ub-blok-row b { font: 800 22px/1 var(--f-display); }
   /* de knop houdt vanaf het begin zijn plek vrij: zo schuift de kaart niet omhoog als hij verschijnt (dan kwamen de
-     ringen en het stof een stukje onder het cijfer vandaan) */
+     ringen een stukje onder het cijfer vandaan) */
   .ov .ub-next[hidden] { display: block; visibility: hidden; }
   .flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: flash .6s ease-out forwards; z-index: 51; }
   @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
@@ -2518,11 +2510,10 @@
   @keyframes charge { 50% { transform: scale(1.04); } }
   @keyframes rise { to { transform: translateY(-110vh); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
-    /* "minder beweging" aan op de telefoon: geen omdraaien van het pakje, stempel, ringen of glans;
+    /* "minder beweging" aan op de telefoon: geen omdraaien van het pakje, ringen of glans;
        het cijfer, de rand en de gloed staan er meteen */
-    .ub-pack, .ub-card.flipin, .sp, .lock i, .flash, .ub-n.stamp .ub-sp, .ub-ltr, .ub-blok.in, .ub-lblin, .ub-holo, .ub-holo::before { animation: none; }
-    .flash, .ub-dust, .ub-ring, .ub-shine { display: none; }
-    .ub-card.won { animation: none; }
+    .ub-pack, .ub-card.flipin, .sp, .lock i, .flash, .ub-ltr, .ub-lblin, .ub-holo, .ub-holo::before, .ub-next.show { animation: none; }
+    .flash, .ub-ring, .ub-shine { display: none; }
     .ub-card.won::after { animation: none; opacity: 1; }
     .ub-edge path { animation: none; stroke-dashoffset: 0; }
     .ub-card.top .ub-edge { animation: none; opacity: 0; }
@@ -3508,7 +3499,6 @@
   }
   const SND = {
     woosh() { const c = audio(); if (c) noise(c, .5, .25, 600, 5000); },
-    build() { const c = audio(); if (!c) return () => {}; const o = note(c, { type: 'sawtooth', f: 80, f2: 600, dur: 5, vol: .05 }); return () => { try { o.stop(); } catch (e) {} }; },
     /* het pakje gaat open: een kort, zacht plopje (geen zware knal meer) */
     pop() { const c = audio(); if (!c) return; note(c, { type: 'sine', f: 240, f2: 400, dur: .18, vol: .1 }); },
     /* tikje (bij het draaien en de bolletjes): een zachte, ronde druppel */
@@ -3548,7 +3538,6 @@
         <div class="tap">Tik om te openen</div>${opts.onSkip ? '<button class="skip">Alles overslaan »</button>' : ''}`;
       app.appendChild(ov);
       SND.woosh();
-      const stopBuild = SND.build();
       let stage = 0;
       const timers = [];
       const later = (fn, ms) => timers.push(setTimeout(fn, ms));
@@ -3559,17 +3548,16 @@
         if (stage === 0) open();
         /* net open: tikken doet even niets (anders sprong een tweede tik op het pakje meteen naar het eind) */
         else if (stage === 1 && performance.now() - revealAt > 1500) finishNow();
-        else if (stage === 2) next();
+        else if (stage === 2) { if (ov._rest) ov._rest(); else next(); }
       });
       const sk = ov.querySelector('.skip');
-      if (sk) sk.onclick = e => { e.stopPropagation(); stopBuild(); timers.forEach(clearTimeout); ov.remove(); opts.onSkip(); resolve('skip'); };
+      if (sk) sk.onclick = e => { e.stopPropagation(); timers.forEach(clearTimeout); ov.remove(); opts.onSkip(); resolve('skip'); };
       function open() {
         if (stage) return;
         /* het pakje draait om als een kaart; de achterkant is je cijferkaart. Tijdens het omdraaien (stage 0,5) doet
            tikken niets */
         stage = 0.5;
         timers.forEach(clearTimeout);
-        stopBuild();
         SND.pop();
         const pk = ov.querySelector('.ub-pack');
         if (!pk || matchMedia('(prefers-reduced-motion: reduce)').matches) return reveal();
@@ -3579,18 +3567,17 @@
       let revealAt = 0;
       /* cijfer uit een SO-blok: onder de kaart het blokcijfer met de andere cijfers uit dat blok. Staat er nog een
          ander nieuw SO van dat blok dicht, dan blijven dat cijfer en het blokcijfer een ? (anders verraad je ze).
-         De plek is er vanaf het begin (onzichtbaar), zodat de kaart niet verspringt als hij verschijnt */
-      function blokBox(real) {
+         Pas aan het eind: dan schuift het rustig open onder de kaart */
+      function blokBox() {
         const b = g.blok;
         /* alleen bij een cijfer van dit jaar (een oud jaar opnieuw afspelen: de andere SO's staan niet in allGrades) */
         if (!b || !allGrades().some(x => x.id === g.id)) return '';
         const deel = allGrades().filter(x => x.blok && x.blok.key === b.key);
         const dicht = x => x.id !== g.id && store.init && isNew(x);
         const hide = deel.some(dicht);
-        /* eerst (onzichtbaar) alles als ?, pas als het cijfer stilstaat de echte cijfers (niets van tevoren in de pagina) */
-        const chips = deel.map(x => `<span class="ub-bc${x.id === g.id ? ' me' : ''}">${!real || dicht(x) ? '?' : esc(dec(x.val))}</span>`).join('');
+        const chips = deel.map(x => `<span class="ub-bc${x.id === g.id ? ' me' : ''}">${dicht(x) ? '?' : esc(dec(x.val))}</span>`).join('');
         return `<div class="ub-blok" aria-hidden="true"><div class="ub-blok-h">${esc(b.oms)} · telt ${esc(b.w)}× mee</div>
-          <div class="ub-blok-row"><span class="ub-bcs">${chips}</span><span class="ub-barr">→</span><b>${!real || hide ? '?' : esc(dec(b.val))}</b></div></div>`;
+          <div class="ub-blok-row"><span class="ub-bcs">${chips}</span><span class="ub-barr">→</span><b>${hide ? '?' : esc(dec(b.val))}</b></div></div>`;
       }
       function reveal() {
         if (stage !== 0.5) return;
@@ -3599,7 +3586,7 @@
         stage = 1;
         revealAt = performance.now();
         ov.innerHTML = `<div class="ub-card flipin"><h2>${emoji(g.afk)} ${esc(g.vak)}</h2><div class="ub-oms">${esc(g.oms)}</div>
-          <div class="ub-pills"></div><div class="ub-n">?</div><div class="ub-lbl"></div></div>${blokBox()}<button class="btn ub-next" hidden>Verder</button><div class="tap ub-hint">Tik om door te gaan</div>`;
+          <div class="ub-pills"></div><div class="ub-n">?</div><div class="ub-lbl"></div></div><button class="btn ub-next" hidden>Verder</button><div class="tap ub-hint">Tik om door te gaan</div>`;
         const pills = ov.querySelector('.ub-pills');
         PILLS.forEach(([t], k) => later(() => {
           pills.insertAdjacentHTML('beforeend', `<span class="ub-pill">${esc(t)}</span>`);
@@ -3646,28 +3633,39 @@
         /* volgende stap na het einde van de beweging; met een vangnet als transitionend nooit komt (WebView gepauzeerd, beweging afgebroken) */
         const end = (fn, ms) => {
           let gone = false;
-          const h = e => { if (e.target === strip) run(); };
+          const h = e => { if (e.target === strip && e.propertyName === 'transform' && !strip._phaseA) run(); };
           const run = () => { if (gone) return; gone = true; strip.removeEventListener('transitionend', h); if (stage === 1) fn(); };
           strip.addEventListener('transitionend', h);
           later(run, ms + 400);
         };
         const step1 = at(0) - at(1); /* één cijfer verder (de strook schuift naar rechts) */
+        /* niet meteen op volle snelheid: eerst ~0,7 s optrekken, dan met precies die snelheid verder in de uitloop.
+           tail = de tweede helft van de uitloop-curve (hoe lang en zacht hij uitloopt) */
+        const spin = (x, ms, tail) => {
+          const x0 = at(N - 1), D = x - x0, A = 700;
+          const dA = 3 * D * A / (2 * ms + 3 * A); /* eindsnelheid optrekken (2·dA/A) = beginsnelheid uitloop (3·rest/ms) */
+          /* transitionend van het optrekken telt niet; pas na het starten van de uitloop (een beeldje later) mag hij meetellen */
+          strip._phaseA = true;
+          go(x0 + dA, A, 'cubic-bezier(.5, 0, .75, .5)');
+          later(() => { if (stage === 1) go(x, ms, `cubic-bezier(.2, .6, ${tail})`); requestAnimationFrame(() => requestAnimationFrame(() => { strip._phaseA = false; })); }, A);
+          return A + ms;
+        };
         if (kind < 0.3) {
           /* zacht doorglijden: lange, rustige uitloop */
-          end(done, go(at(1), Math.round(R(MIN, MIN + 1600)), `cubic-bezier(${R(.04, .08).toFixed(2)}, ${R(.8, .9).toFixed(2)}, ${R(.06, .12).toFixed(2)}, 1)`));
+          end(done, spin(at(1), Math.round(R(MIN, MIN + 1600)), `${R(.06, .12).toFixed(2)}, 1`));
         } else if (kind < 0.5) {
           /* abrupt: blijft lang vaart houden en staat dan ineens stil */
-          end(done, go(at(1), Math.round(R(MIN, MIN + 700)), `cubic-bezier(${R(.2, .3).toFixed(2)}, ${R(.5, .6).toFixed(2)}, ${R(.4, .55).toFixed(2)}, 1)`));
+          end(done, spin(at(1), Math.round(R(MIN, MIN + 700)), `${R(.4, .55).toFixed(2)}, 1`));
         } else if (kind < 0.7) {
           /* net iets te ver, en dan terugveren naar het echte cijfer */
           end(() => end(done, go(at(1), Math.round(R(380, 620)), 'cubic-bezier(.4, 0, .2, 1)')),
-            go(at(1) + step1 * R(.18, .4), Math.round(R(MIN, MIN + 900)), 'cubic-bezier(.06, .82, .12, 1)'));
+            spin(at(1) + step1 * R(.18, .4), Math.round(R(MIN, MIN + 900)), '.12, 1'));
         } else {
           /* bijna stil vóór het midden op het buurcijfer, kruipt nog heel even... en klikt dan toch door naar het echte cijfer */
           const near = at(1) - step1 * R(.65, .88);
           end(() => end(() => end(done, go(at(1), Math.round(R(320, 480)), 'cubic-bezier(.25, .9, .3, 1.15)')),
               go(near + step1 * R(.03, .08), Math.round(R(350, 950)), 'linear')),
-            go(near, Math.round(R(MIN, MIN + 900)), 'cubic-bezier(.06, .82, .1, 1)'));
+            spin(near, Math.round(R(MIN, MIN + 900)), '.1, 1'));
         }
         /* tikje bij elk cijfer dat het midden passeert */
         const mids = spans.map((_, k) => at(k));
@@ -3701,27 +3699,23 @@
         const n = ov.querySelector('.ub-n'), card = ov.querySelector('.ub-card');
         const col = tier === 'gold' ? 'var(--gold)' : tier === 'fail' ? 'var(--red)' : 'var(--good)';
         /* 5,5 en hoger: ringen achter de kaart; 7,5 en hoger ook glans en de tekst letter voor letter. Onvoldoende: alleen
-           stempel, stof, rand en gloed */
+           rand en gloed */
         const big = tier === 'gold' || tier === 'goed';
         const word = tier === 'gold' ? 'TOPCIJFER!' : tier === 'goed' ? 'GOED GEDAAN' : tier === 'fail' ? 'ONVOLDOENDE' : 'VOLDOENDE';
-        /* het cijfer stempelt deel voor deel neer: eerst links, dan rechts (8 en dan ,5; Z en dan G) */
-        const v = dec(g.val), ci = v.indexOf(',');
-        const parts = ci > 0 ? [v.slice(0, ci), v.slice(ci)] : v.length === 2 && LETTERS[v.toUpperCase()] != null ? [...v] : [v];
-        n.innerHTML = parts.map((t, i) => `<span class="ub-sp" style="animation-delay:${(i * .18).toFixed(2)}s">${esc(t)}</span>`).join('');
-        n.className = 'ub-n stamp';
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i = 1; i < parts.length; i++) later(() => { if (ov.isConnected) SND.tick(); }, Math.round(i * 180 + 120));
+        /* het cijfer staat stil in het midden: gewoon blijven staan (geen stempel meer) */
+        n.textContent = dec(g.val);
+        n.className = 'ub-n';
         n.style.color = col;
         ov.querySelector('.ub-lbl').innerHTML = big
           ? `<b style="color:${col}" aria-label="${word}">${[...word].map((ch, i) => `<span class="ub-ltr" aria-hidden="true" style="animation-delay:${(.4 + i * .05).toFixed(2)}s">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')}</b>`
           : `<b class="ub-lblin" style="color:${col}">${word}</b>`;
-        /* alles loopt met CSS-vertragingen (alleen de tikjes van de stempeldelen zijn timers): doortikken (finishNow) wist de timers, en bij het sluiten
+        /* alles loopt met CSS-vertragingen: doortikken (finishNow) wist de timers, en bij het sluiten
            worden de animaties gewoon stilgezet */
         card.style.setProperty('--uc', col);
         card.classList.add('won');
-        const bb = ov.querySelector('.ub-blok');
-        if (bb) { bb.outerHTML = blokBox(true); const nb = ov.querySelector('.ub-blok'); nb.style.setProperty('--uc', col); nb.classList.add('in'); nb.removeAttribute('aria-hidden'); }
+
         if (tier === 'gold') card.classList.add('top');
-        /* eerst alleen het cijfer en het geluid; de rand, ringen en het stof een beeldje later (alles in één keer gaf
+        /* eerst alleen het cijfer; de rand en de ringen een beeldje later (alles in één keer gaf
            een hapering precies op het moment dat het cijfer stilstaat) */
         requestAnimationFrame(() => {
         if (!ov.isConnected) return;
@@ -3729,23 +3723,46 @@
         const half = sw => `M${m},${o} H${sw ? r : w - r} A${ra},${ra} 0 0 ${sw ? 0 : 1} ${sw ? o : w - o},${r} V${h - r} A${ra},${ra} 0 0 ${sw ? 0 : 1} ${sw ? r : w - r},${h - o} H${m}`;
         card.insertAdjacentHTML('beforeend', `<svg class="ub-edge" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path pathLength="1" d="${half(0)}"/><path pathLength="1" d="${half(1)}"/></svg>`
           + (big ? '<i class="ub-shine"></i>' : '') + (tier === 'gold' ? '<i class="ub-holo"></i>' : ''));
-        const oR = ov.getBoundingClientRect(), nR = n.getBoundingClientRect(), cR = card.getBoundingClientRect();
-        /* stof bij het cijfer; de ringen vanuit het midden van de kaart, zodat ze aan alle kanten even ver uitkomen */
-        const cx = nR.left - oR.left + nR.width / 2, cy = nR.top - oR.top + nR.height / 2;
+        const oR = ov.getBoundingClientRect(), cR = card.getBoundingClientRect();
+        /* de ringen vanuit het midden van de kaart, zodat ze aan alle kanten even ver uitkomen */
         const kx = cR.left - oR.left + cR.width / 2, ky = cR.top - oR.top + cR.height / 2;
-        const R = (lo, hi) => lo + Math.random() * (hi - lo);
         let fx = '';
-        for (let i = 0; i < 12; i++) fx += `<i class="ub-dust" style="color:${i % 2 ? col : 'var(--fg2)'};left:${(cx + R(-50, 50)).toFixed(1)}px;top:${(cy + R(20, 40)).toFixed(1)}px;--dx:${R(-80, 80).toFixed(1)}px;--dy:${R(-40, 20).toFixed(1)}px"></i>`;
         if (tier !== 'fail') for (let i = 0; i < (tier === 'gold' ? 3 : 2); i++) fx += `<i class="ub-ring" style="color:${col};left:${kx.toFixed(1)}px;top:${ky.toFixed(1)}px;animation-delay:${(.3 + i * .16).toFixed(2)}s"></i>`;
         ov.insertAdjacentHTML('beforeend', fx);
         });
-        /* geluid: 5,5 of hoger het fluitje, daaronder de bo-womp */
-        if (tier === 'fail') { SND.sad(); buzz(400); }
-        else tier === 'gold' ? SND.gold() : SND.happy();
+        /* geen geluid bij het onthullen; bij een onvoldoende alleen even trillen */
+        if (tier === 'fail') buzz(400);
         if (opts.onReveal) opts.onReveal();
+        /* de knop "Verder" pas als alles uitgespeeld is (ringen, rand en tekst: ongeveer 1,6 s), niet er al doorheen */
         const b = ov.querySelector('.ub-next');
-        b.hidden = false;
         b.onclick = e => { e.stopPropagation(); next(); };
+        const showNext = () => { if (!b.hidden) return; b.hidden = false; b.classList.add('show'); };
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        /* SO-blok: pas als alles uitgespeeld is, en dan rustig openschuiven (de kaart schuift soepel mee omhoog) */
+        const showBlok = () => {
+          const html = blokBox();
+          if (!html || !ov.isConnected || ov.querySelector('.ub-blok')) return;
+          card.insertAdjacentHTML('afterend', html);
+          const nb = card.nextElementSibling;
+          nb.style.setProperty('--uc', col);
+          nb.removeAttribute('aria-hidden');
+          if (still) return;
+          const hgt = nb.offsetHeight, ease = ' .45s cubic-bezier(.2, .8, .2, 1)';
+          /* ook de binnenruimte van 0 af (anders stond er meteen een randje van ruim 20 px) */
+          Object.assign(nb.style, { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '-14px', opacity: '0', overflow: 'hidden' });
+          void nb.offsetHeight;
+          nb.style.transition = ['height', 'padding-top', 'padding-bottom', 'margin-top'].map(x => x + ease).join(', ') + ', opacity .35s ease .12s';
+          Object.assign(nb.style, { height: hgt + 'px', paddingTop: '', paddingBottom: '', marginTop: '0px', opacity: '1' });
+          later(() => { nb.style.height = ''; nb.style.overflow = ''; nb.style.transition = ''; }, 500);
+        };
+        /* het blok pas na de laatste ring (die is rond 1,6 s klaar), anders schuift de kaart onder de ringen weg.
+           Tikken of terug vóór die tijd: eerst meteen het blok en Verder laten zien, de volgende tik gaat verder */
+        const rest = [];
+        const at2 = (fn, ms) => rest.push(setTimeout(() => { rest.length = 0; fn(); }, ms));
+        ov._rest = () => { rest.forEach(clearTimeout); rest.length = 0; ov._rest = null; showBlok(); showNext(); };
+        if (still) ov._rest();
+        else if (g.blok) { at2(() => { showBlok(); at2(() => { ov._rest = null; showNext(); }, 500); }, 1700); }
+        else at2(() => { ov._rest = null; showNext(); }, 1700);
       }
     });
   }
@@ -7118,7 +7135,7 @@
     const pn = sh.querySelector('.panel:not(.pghost)'); /* een scherm dat al aan het vervagen is telt niet */
     if (pn && !sh.querySelector('.modal')) { pn.closePanel(); return true; }
     const ov = sh.querySelector('.ov:not(.ov-out)'); /* een unbox-scherm dat al aan het vervagen is telt niet meer */
-    if (ov) { const nx = ov.querySelector('.ub-next:not([hidden])'); if (nx) nx.click(); return true; }
+    if (ov) { const nx = ov.querySelector('.ub-next:not([hidden])'); if (nx) nx.click(); else if (ov._rest) ov._rest(); return true; }
     const ms = sh.querySelectorAll('.modal'), m = ms[ms.length - 1]; /* de bovenste (bijv. naam wijzigen boven de lijst) */
     if (m) { m.remove(); return true; }
     /* een stap terug: het tabblad van hiervoor (dat er nog moet zijn); is er geen, dan eerst naar het rooster.
