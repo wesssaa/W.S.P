@@ -2477,6 +2477,7 @@
   @keyframes ubltr { from { transform: translateY(-26px) scale(.4); opacity: 0; } }
   .ub-lblin { animation: ubin .25s .3s backwards; }
   .ub-card h2 { display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: uppercase; font-size: 20px; animation: pop .4s both; }
+  .ub-vak { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ub-oms { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .ub-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 4px; min-height: 28px; }
   .ub-pill { display: inline-flex; align-items: center; justify-content: center; height: 26px; box-sizing: border-box; border: 1px solid var(--accent); color: var(--accent-text); border-radius: 20px; padding: 0 12px; font: 700 12px/1 var(--f-mono); animation: pillup .8s cubic-bezier(.2, .8, .2, 1) both; }
@@ -2487,6 +2488,7 @@
   .reel { overflow: hidden; width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
   .reel-strip { display: flex; width: max-content; will-change: transform; position: relative; }
   .reel-strip span { flex-shrink: 0; text-align: center; color: var(--fg2); padding: 0 18px; }
+  .reel-strip .reel-q { color: var(--muted); }
   .ub-lbl { min-height: 24px; font: 700 14px var(--f-mono); letter-spacing: .14em; }
   .ub-next { min-width: 160px; }
   /* SO-blok onder de kaart: schuift rustig open als alles uitgespeeld is */
@@ -3585,8 +3587,11 @@
         if (!ov.isConnected) { stage = 3; resolve('done'); return; }
         stage = 1;
         revealAt = performance.now();
-        ov.innerHTML = `<div class="ub-card flipin"><h2>${emoji(g.afk)} ${esc(g.vak)}</h2><div class="ub-oms">${esc(g.oms)}</div>
+        ov.innerHTML = `<div class="ub-card flipin"><h2>${emoji(g.afk)}<span class="ub-vak">${esc(g.vak)}</span></h2><div class="ub-oms">${esc(g.oms)}</div>
           <div class="ub-pills"></div><div class="ub-n">?</div><div class="ub-lbl"></div></div><button class="btn ub-next" hidden>Verder</button><div class="tap ub-hint">Tik om door te gaan</div>`;
+        /* vaknaam op één regel naast het vakje (lange namen zoals Beeldende vormgeving worden iets kleiner) */
+        const vk = ov.querySelector('.ub-vak');
+        for (let f = 20; vk.scrollWidth > vk.clientWidth + 1 && f > 13; ) vk.style.fontSize = (f -= .5) + 'px';
         const pills = ov.querySelector('.ub-pills');
         PILLS.forEach(([t], k) => later(() => {
           pills.insertAdjacentHTML('beforeend', `<span class="ub-pill">${esc(t)}</span>`);
@@ -3615,13 +3620,16 @@
         const vals = [rnd(real), real];
         prev = real;
         for (let i = 2; i < N; i++) vals.push(rnd());
-        /* elk cijfer zo breed als het is, met vaste ruimte ertussen (dichter bij elkaar, maar duidelijk los) */
-        n.innerHTML = `<div class="reel"><div class="reel-strip">${vals.map(v => `<span>${esc(v)}</span>`).join('')}</div></div>`;
+        /* elk cijfer zo breed als het is, met vaste ruimte ertussen (dichter bij elkaar, maar duidelijk los). Helemaal
+           rechts het vraagteken dat er al stond: de cijfers komen van links binnen en duwen het weg (niet opeens) */
+        n.innerHTML = `<div class="reel"><div class="reel-strip">${vals.map(v => `<span>${esc(v)}</span>`).join('')}<span class="reel-q">?</span></div></div>`;
         const reel = n.firstElementChild, strip = reel.firstElementChild, spans = [...strip.children];
         /* positie van de strook waarbij cijfer k precies in het midden staat */
         const at = k => reel.clientWidth / 2 - (spans[k].offsetLeft + spans[k].offsetWidth / 2);
+        /* lege ruimte voor het vraagteken: bij de start staat links nog niets, de cijfers komen van de linkerrand */
+        spans[N].style.marginLeft = Math.max(0, reel.clientWidth / 2 - spans[N].offsetWidth / 2) + 'px';
         const go = (x, ms, ease) => { strip.style.transition = ms ? `transform ${ms}ms ${ease}` : 'none'; strip.style.transform = `translateX(${x}px)`; return ms; };
-        go(at(N - 1), 0);
+        go(at(N), 0);
         void strip.offsetWidth;
         /* elke keer anders, zodat je nooit weet wanneer hij stopt:
            - gewoon uitlopen (soms lang, soms kort)
@@ -3639,14 +3647,14 @@
           later(run, ms + 400);
         };
         const step1 = at(0) - at(1); /* één cijfer verder (de strook schuift naar rechts) */
-        /* niet meteen op volle snelheid: eerst ~0,7 s optrekken, dan met precies die snelheid verder in de uitloop.
+        /* niet meteen op volle snelheid: eerst ~0,9 s optrekken, dan met precies die snelheid verder in de uitloop.
            tail = de tweede helft van de uitloop-curve (hoe lang en zacht hij uitloopt) */
         const spin = (x, ms, tail) => {
-          const x0 = at(N - 1), D = x - x0, A = 700;
+          const x0 = at(N), D = x - x0, A = 900;
           const dA = 3 * D * A / (2 * ms + 3 * A); /* eindsnelheid optrekken (2·dA/A) = beginsnelheid uitloop (3·rest/ms) */
           /* transitionend van het optrekken telt niet; pas na het starten van de uitloop (een beeldje later) mag hij meetellen */
           strip._phaseA = true;
-          go(x0 + dA, A, 'cubic-bezier(.5, 0, .75, .5)');
+          go(x0 + dA, A, 'cubic-bezier(.33, 0, .67, .33)'); /* gelijkmatig sneller (t²) */
           later(() => { if (stage === 1) go(x, ms, `cubic-bezier(.2, .6, ${tail})`); requestAnimationFrame(() => requestAnimationFrame(() => { strip._phaseA = false; })); }, A);
           return A + ms;
         };
