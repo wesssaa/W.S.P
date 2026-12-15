@@ -329,7 +329,7 @@
   let hwRules = ls.get('cp:hwrules', { def: { m: 'once', d: 1, t: '18:00' }, vak: {}, item: {} });
   function saveRules() {
     ls.set('cp:hwrules', hwRules);
-    try { if (Native && Native.setHwRules) Native.setHwRules(JSON.stringify(Object.assign({}, hwRules, { done: Object.keys(done).filter(k => done[k]) }))); } catch (e) {}
+    try { if (Native && Native.setHwRules) Native.setHwRules(JSON.stringify(Object.assign({}, hwRules, { done: Object.keys(done).filter(k => done[k]), notDone: Object.keys(done).filter(k => done[k] === 0) }))); } catch (e) {}
   }
   const ruleFor = (id, vak) => (hwRules.item || {})[id] || (hwRules.vak || {})[String(vak).toLowerCase()] || hwRules.def;
   function ruleLabel(r) {
@@ -2873,7 +2873,8 @@
     if (!b) return;
     /* nog een keer op het tabblad waar je al bent: niet de hele pagina opnieuw opbouwen (dat flitste, bijv. bij
        Huiswerk), alleen rustig terug naar boven. Bij Cijfers in een andere periode wel terug naar de huidige */
-    if (b.dataset.tab === S.tab && !(S.tab === 'cijfers' && S.ovPeriod && S.ovPeriod !== S.ovCur)) {
+    /* (staat er een foutmelding, iets dat nog laadt of een week die niet opgehaald is: dan wel opnieuw proberen) */
+    if (b.dataset.tab === S.tab && !(S.tab === 'cijfers' && S.ovPeriod && S.ovPeriod !== S.ovCur) && !main.querySelector('.err, .skel, [data-nfretry], [data-wkgo]')) {
       main.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       return;
     }
@@ -2886,7 +2887,7 @@
     /* andere titel (ander tabblad): het oude woord schuift weg en het nieuwe komt binnen, dezelfde kant op als het
        scherm (tabblad rechts ervan: van rechts naar links). Zonder richting schuift het nieuwe rustig omhoog in beeld */
     if (title.dataset.t !== t) {
-      const had = title.dataset.t != null, old = title.dataset.t, dir = S.titleDir || 0;
+      const had = title.dataset.t != null, old = title.dataset.t, dir = performance.now() - (S.titleDirAt || 0) < 600 ? S.titleDir || 0 : 0;
       S.titleDir = 0;
       title.dataset.t = t;
       clearTimeout(title._tw);
@@ -3019,6 +3020,7 @@
     }
     /* de titel bovenaan schuift dezelfde kant op als het scherm (ook bij vegen) */
     S.titleDir = S.tab !== tab && from >= 0 && to >= 0 ? (to > from ? 1 : -1) : 0;
+    S.titleDirAt = performance.now(); /* alleen voor de titel van dit wisselen, niet voor een latere andere titel */
     S.tab = tab;
     main.scrollTop = 0;
     if (still) { const p = sh.querySelector('nav.tabs .tabpill'); if (p) p.classList.add('instant'); } /* het bolletje springt meteen mee */
@@ -3320,7 +3322,7 @@
     const html = (out
       ? emptyHtml(kind, 'Deze week is nog niet opgehaald', 'Je bent uitgelogd bij school, dus nieuwe dingen ophalen lukt nu niet. Log opnieuw in om deze week te zien.')
       : emptyHtml(kind, 'Deze week is nog niet opgehaald', 'Ophalen lukte net niet. Probeer het zo opnieuw.') + '<button class="btn ghost" data-nfretry style="display:block;margin:0 auto 8px">Opnieuw proberen</button>')
-      + (k ? `<button class="linkbtn" data-wkgo="${k}" style="text-align:center;border-bottom:0">Laatst opgehaald: week ${isoWeek(new Date(k))} ›</button>` : '');
+      + (k ? `<button class="linkbtn" data-wkgo="${k}" style="text-align:center;border-bottom:0">Dichtstbijzijnde opgehaalde week: week ${isoWeek(new Date(k))} ›</button>` : '');
     const bind = () => {
       main.querySelectorAll('[data-wkgo]').forEach(b => { b.onclick = () => go(new Date(+b.dataset.wkgo)); });
       const r = main.querySelector('[data-nfretry]');
@@ -3331,7 +3333,12 @@
       checkOut().then(o => {
         if (!same()) return;
         if (o) { S.schoolOut = true; if (S.loginAsked) redo(); else promptLogin(); } /* promptLogin tekent zelf opnieuw */
-        else if (Date.now() - (S.nfRetryAt || 0) > 60000) { S.nfRetryAt = Date.now(); redo(); }
+        else {
+          const wait = 60000 - (Date.now() - (S.nfRetryAt || 0));
+          const again = () => { S.nfRetryAt = Date.now(); redo(); };
+          if (wait <= 0) again();
+          else setTimeout(() => { if (same() && main.querySelector('[data-nfretry]') && Date.now() - (S.nfRetryAt || 0) >= 60000) again(); }, wait + 50);
+        }
       });
     };
     return { html, bind };
@@ -3460,7 +3467,8 @@
   const pass = g => score(g) >= 5.5;
   const gradeClass = g => g.num == null && LETTERS[String(g.val).toUpperCase()] == null ? 'neutral' : pass(g) ? 'good' : 'bad';
   /* letters tellen mee zoals hun waarde (ZG = 9, G = 8), dus een ZG krijgt ook het feest van een 9 */
-  const unboxTier = g => { const v = score(g); return v == null || isNaN(v) ? 'pass' : v >= 8.5 ? 'gold' : v >= 7.5 ? 'goed' : v < 5.5 ? 'fail' : 'pass'; };
+  /* een cijfer zonder voldoende/onvoldoende (bijv. AV of -): neutraal, zoals in de lijst */
+  const unboxTier = g => { const v = score(g); return v == null || isNaN(v) ? 'neutral' : v >= 8.5 ? 'gold' : v >= 7.5 ? 'goed' : v < 5.5 ? 'fail' : 'pass'; };
 
   const statsHTML = g => `<div class="rv-stats"><div><b>${esc(g.weging || '–')}x</b><span>Weging</span></div><div><b>${esc(soortKort(g))}</b><span>Type</span></div><div><b>${esc(shortDate(g.datum))}</b><span>Datum</span></div></div>`;
   function showModal(g) {
@@ -3643,7 +3651,7 @@
         const N = Math.round(R(36, 52));
         /* een letter-cijfer (V, O, G…) rolt tussen letters, een getal tussen getallen; nooit twee keer hetzelfde naast elkaar */
         const LET = Object.keys(LETTERS), isLet = g.num == null && LETTERS[String(g.val).toUpperCase()] != null;
-        const real = dec(g.val);
+        const real = isLet ? String(g.val).toUpperCase() : dec(g.val);
         let prev = null;
         const rnd = (not = prev) => {
           let v;
@@ -3740,11 +3748,11 @@
         if (stage >= 2) return;
         stage = 2;
         const n = ov.querySelector('.ub-n'), card = ov.querySelector('.ub-card');
-        const col = tier === 'gold' ? 'var(--gold)' : tier === 'fail' ? 'var(--red)' : 'var(--good)';
+        const col = tier === 'gold' ? 'var(--gold)' : tier === 'fail' ? 'var(--red)' : tier === 'neutral' ? 'var(--accent-text)' : 'var(--good)';
         /* 5,5 en hoger: ringen achter de kaart; 7,5 en hoger ook glans en de tekst letter voor letter. Onvoldoende: alleen
            rand en gloed */
         const big = tier === 'gold' || tier === 'goed';
-        const word = tier === 'gold' ? 'TOPCIJFER!' : tier === 'goed' ? 'GOED GEDAAN' : tier === 'fail' ? 'ONVOLDOENDE' : 'VOLDOENDE';
+        const word = tier === 'gold' ? 'TOPCIJFER!' : tier === 'goed' ? 'GOED GEDAAN' : tier === 'fail' ? 'ONVOLDOENDE' : tier === 'neutral' ? 'GEOPEND' : 'VOLDOENDE';
         /* het cijfer staat stil in het midden: gewoon blijven staan (geen stempel meer) */
         n.textContent = dec(g.val);
         n.className = 'ub-n';
@@ -3770,7 +3778,7 @@
         /* de ringen vanuit het midden van de kaart, zodat ze aan alle kanten even ver uitkomen */
         const kx = cR.left - oR.left + cR.width / 2, ky = cR.top - oR.top + cR.height / 2;
         let fx = '';
-        if (tier !== 'fail') for (let i = 0; i < (tier === 'gold' ? 3 : 2); i++) fx += `<i class="ub-ring" style="color:${col};left:${kx.toFixed(1)}px;top:${ky.toFixed(1)}px;animation-delay:${(.3 + i * .16).toFixed(2)}s"></i>`;
+        if (tier !== 'fail' && tier !== 'neutral') for (let i = 0; i < (tier === 'gold' ? 3 : 2); i++) fx += `<i class="ub-ring" style="color:${col};left:${kx.toFixed(1)}px;top:${ky.toFixed(1)}px;animation-delay:${(.3 + i * .16).toFixed(2)}s"></i>`;
         ov.insertAdjacentHTML('beforeend', fx);
         });
         /* geen geluid bij het onthullen; bij een onvoldoende alleen even trillen */

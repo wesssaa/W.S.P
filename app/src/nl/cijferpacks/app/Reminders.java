@@ -86,12 +86,16 @@ public class Reminders {
             JSONArray doneArr = rules.optJSONArray("done");
             java.util.Set<String> done = new java.util.HashSet<>();
             if (doneArr != null) for (int i = 0; i < doneArr.length(); i++) done.add(doneArr.optString(i));
+            // zelf weer uitgevinkt terwijl school het als gemaakt heeft: toch herinneren
+            JSONArray notArr = rules.optJSONArray("notDone");
+            java.util.Set<String> notDone = new java.util.HashSet<>();
+            if (notArr != null) for (int i = 0; i < notArr.length(); i++) notDone.add(notArr.optString(i));
             Iterator<String> keys = items.keys();
             while (keys.hasNext()) {
                 String id = keys.next();
                 if (done.contains(id)) continue;
                 JSONObject it = items.getJSONObject(id);
-                if (it.optBoolean("gemaakt")) continue;
+                if (it.optBoolean("gemaakt") && !notDone.contains(id)) continue;
                 JSONObject r = ruleFor(rules, id, it.optString("vak"));
                 if (r == null) continue;
                 String m = r.optString("m", "off");

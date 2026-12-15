@@ -46,8 +46,10 @@ enum HomeworkReminders {
         let rules = (Prefs.string("hw_rules", "{\"def\":{\"m\":\"once\",\"d\":1,\"t\":\"18:00\"}}").data(using: .utf8))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
         let done = Set(rules["done"] as? [String] ?? [])
+        /* zelf weer uitgevinkt terwijl school het als gemaakt heeft: toch herinneren */
+        let notDone = Set(rules["notDone"] as? [String] ?? [])
         var out: [Due] = []
-        for (id, it) in items() where !done.contains(id) && it["gemaakt"] as? Bool != true {
+        for (id, it) in items() where !done.contains(id) && (it["gemaakt"] as? Bool != true || notDone.contains(id)) {
             let vak = it["vak"] as? String ?? ""
             let r = ((rules["item"] as? [String: Any])?[id] ?? (rules["vak"] as? [String: Any])?[vak.lowercased()] ?? rules["def"]) as? [String: Any]
             guard let rule = r else { continue }
