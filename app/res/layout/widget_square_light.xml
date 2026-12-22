@@ -30,7 +30,7 @@
         android:textStyle="bold"
         android:maxLines="2"
         android:ellipsize="end"
-        android:text="W.S.P" />
+        android:text="C.R.H" />
 
     <LinearLayout
         android:layout_width="match_parent"

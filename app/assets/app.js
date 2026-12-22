@@ -171,7 +171,9 @@
     if (mustHave || doc.querySelector('.wp3-portal-main, .main-content')) {
       S.okAt = Date.now(); S.wantLogin = 0; /* weer ingelogd: een tik op de melding hoeft niet meer naar het inlogscherm */
       /* de melding "Uitgelogd bij school" (als die er nog staat) weg, en de achtergrondcontrole weet weer dat je bent ingelogd */
-      if (S.nativeOut !== false) { S.nativeOut = false; try { if (Native && Native.schoolOk) Native.schoolOk(); } catch (e) {} }
+      /* (ook als de melding pas kwam terwijl de app open stond) */
+      try { if (Native && Native.schoolOk && (S.nativeOut || Native.schoolOut())) Native.schoolOk(); } catch (e) {}
+      S.nativeOut = false;
       if (S.outCheck && S.outCheck.out) S.outCheck = null;
       if (S.schoolOut || sh.querySelector('.modal.relog')) setTimeout(schoolBack, 0); else S.schoolOut = false;
     }
@@ -3044,7 +3046,7 @@
       setTimeout(() => ghost.remove(), 340);
     }
     /* uitgelogd bij school en je gaat naar een tabblad dat die inlog nodig heeft: nu pas vragen */
-    if (S.schoolOut && !S.loginAsked && needsSchool(tab)) setTimeout(() => promptLogin(!!S.simOut), 200);
+    if ((S.schoolOut || S.nativeOut) && !S.loginAsked && needsSchool(tab)) setTimeout(() => promptLogin(!!S.simOut), 200);
   }
   function render() {
     updateNav();
@@ -4840,7 +4842,16 @@
     S.agenda = SCHOOL_VRIJ.concat(online.filter(a => !dup(a)));
     return S.agenda;
   }
-  window.__cpAgenda = () => { S.agenda = null; if (S.tab === 'rooster' && !sh.querySelector('.modal, .ov, .panel')) renderRooster(); };
+  /* vrije dagen en vakanties naar de widget: die kent zelf alleen lessen. v = de titel zegt zelf al dat je vrij bent */
+  const FREE_WORD = /vakantie|\b(les)?vrij\b|\bvrije dag|paasdag|pinksterdag|goede vrijdag|biddag|dankdag|hemelvaart|koningsdag|bevrijding|kerstdag|nieuwjaar/i;
+  function pushFree() {
+    if (DEMO || !Native || !Native.setFreeDays) return;
+    const t0 = dayStart(now()).getTime();
+    const out = agenda().filter(a => a.e > t0 && a.s < t0 + 200 * 864e5 && !NOT_FREE.test(a.t))
+      .map(a => ({ s: a.s, e: a.e, t: a.t.replace(/\s*\((leerlingen\s*)?(les)?vrij\)\s*$/i, '').trim(), v: FREE_WORD.test(a.t) }));
+    try { Native.setFreeDays(JSON.stringify(out)); } catch (e) {}
+  }
+  window.__cpAgenda = () => { S.agenda = null; pushFree(); if (S.tab === 'rooster' && !sh.querySelector('.modal, .ov, .panel')) renderRooster(); };
   /* activiteiten die geen reden zijn om vrij te zijn */
   const NOT_FREE = /^periode\s*\d|avond|open dag|uitslag|centraal examen|stille week|activiteitendag|activiteitenweek|prinsjesdag|concert/i;
   function dayReason(ms) {
@@ -4912,14 +4923,18 @@
   function pushWidget() {
     setHeader(title.dataset.t || title.innerHTML); /* rooster geladen: nu is ook je klas bekend (bovenin naast je naam) */
     if (!Native || !Native.setRoosterCache) return;
-    const n = now().getTime(), out = [];
+    const t0 = dayStart(now()).getTime(), out = [];
+    pushFree();
     Object.values(S.rooster).forEach(days => (days || []).forEach(d => (d.lessons || []).forEach(l => {
       const [a, b0] = (l.tijd || '').split('-').map(toMin), b = lesEnd(a, b0); /* widget: les tot 12:10, niet tot 12:20 */
       if (a == null || b == null || l.keuze) return; /* een keuze-uur is (nog) geen les van jou */
       const s = d.date + a * 60000, e = d.date + b * 60000;
-      if (e > n) out.push({ s, e, vak: l.vak || '', lok: l.lokaal || '', uit: !!l.uitval, uur: l.uur || '' });
+      /* ook de lessen van vandaag die al voorbij zijn: zo weet de widget dat je vandaag les had (en niet vrij was) */
+      if (e > t0) out.push({ s, e, vak: l.vak || '', lok: l.lokaal || '', uit: !!l.uitval, uur: l.uur || '' });
     })));
-    if (out.length) try { Native.setRoosterCache(JSON.stringify(out), widgetAccent()); } catch (e) {}
+    /* alleen de weken die nu geladen zijn vervangen; lessen van andere weken laat de widget staan */
+    const weeks = Object.keys(S.rooster).filter(k => S.rooster[k]).map(k => [+k, addDays(new Date(+k), 7).getTime()]);
+    if (out.length) try { Native.setRoosterCache(JSON.stringify(out), widgetAccent(), JSON.stringify(weeks)); } catch (e) {}
   }
 
   /* streepje op de hoogte van "nu" (zoals in een agenda), en in de weekweergave een lichte achtergrond achter vandaag.
@@ -7458,7 +7473,7 @@
   const readNativeOut = () => { try { S.nativeOut = !!(Native && Native.schoolOut && Native.schoolOut()); } catch (e) { S.nativeOut = false; } };
   readNativeOut();
   /* terug in de app: misschien kwam de melding intussen (de app lag stil op de achtergrond) */
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) readNativeOut(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; readNativeOut(); if (S.nativeOut && needsSchool(S.tab)) promptLogin(); });
   if (window.__cpStartTab) {
     if (window.__cpStartTab === 'login') S.wantLogin = Date.now();
     S.tab = window.__cpStartTab === 'packs' || window.__cpStartTab === 'login' ? 'cijfers' : window.__cpStartTab;
@@ -7483,6 +7498,7 @@
     if (!S.rooster[key] && !S.fresh['r' + key] && !recentlyFailed('r', key)) refreshWeek('r', key, next);
   }, 6000);
   saveRules();
+  pushFree();
   if (curIcon() === 'glas') setIcon('zwartkaal'); /* het glas-icoon bestaat niet meer */
   /* allereerste keer openen: eerst kijken of er al een nieuwere versie is (een doorgestuurde APK kan oud zijn) */
   if (!ls.get('cp:terms', 0) && !ls.get('cp:firstUpd', 0)) firstUpdate(() => showTerms(false));

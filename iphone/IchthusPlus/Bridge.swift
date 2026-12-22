@@ -13,7 +13,7 @@ final class Bridge {
     static let methods = ["vibrate", "open", "logout", "relogin", "schoolOut", "schoolOk", "setTheme", "setAccent", "gradesSeen", "getZermelo", "setZermelo", "zermeloSso",
                           "getAgenda", "appVersion", "getIcon", "setIcon", "getOwnReminders", "setOwnReminders", "setRemOwner",
                           "getSettings", "setSetting", "onMobile", "openNotifSettings", "testNotify", "devNotify",
-                          "setHwRules", "setHwItems", "nextReminders", "setRoosterCache", "setWidgetLook", "fetchRelease", "installUpdate", "signExpiry", "devCrash", "shareImage"]
+                          "setHwRules", "setHwItems", "nextReminders", "setRoosterCache", "setFreeDays", "setWidgetLook", "fetchRelease", "installUpdate", "signExpiry", "devCrash", "shareImage"]
 
     static let shimJS = """
     (function () {
@@ -150,7 +150,12 @@ final class Bridge {
         case "installUpdate":
             Updates.install(s(0)) { st in self.c?.js("window.__cpUpd && window.__cpUpd('\(st)', 0)") }
         case "setRoosterCache":
-            if let d = s(0).data(using: .utf8), let a = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] { WidgetData.saveLessons(a, accent: s(1)) }
+            if let d = s(0).data(using: .utf8), let a = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] {
+                let w = s(2).data(using: .utf8).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[NSNumber]] } ?? []
+                WidgetData.saveWeeks(a, accent: s(1), weeks: w)
+            }
+        case "setFreeDays":
+            WidgetData.saveFree(s(0))
         case "setWidgetLook":
             // widget: achtergrond zwart of wit, en de accentkleur van de app
             WidgetData.setLook(theme: s(0), accent: s(1), alpha: Int(s(2)) ?? -1)

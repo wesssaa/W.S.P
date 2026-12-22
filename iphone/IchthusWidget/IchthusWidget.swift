@@ -80,6 +80,16 @@ struct Provider: TimelineProvider {
             .sorted { $0.s < $1.s }
     }
 
+    /* de vakantie of vrije dag van die dag: (titel, zegt de titel zelf dat je vrij bent) */
+    func freeDay(_ now: Date) -> (t: String, v: Bool)? {
+        guard let d = Shared.defaults?.string(forKey: "w_free")?.data(using: .utf8),
+              let a = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] else { return nil }
+        let from = Calendar.current.startOfDay(for: now).timeIntervalSince1970 * 1000, until = from + 86_400_000
+        let today = a.filter { (($0["s"] as? NSNumber)?.doubleValue ?? 0) < until && (($0["e"] as? NSNumber)?.doubleValue ?? 0) > from }
+        guard let f = today.first(where: { $0["v"] as? Bool == true }) ?? today.first else { return nil }
+        return (f["t"] as? String ?? "Vrij", f["v"] as? Bool ?? false)
+    }
+
     func entry(at now: Date, _ all: [Lesson]) -> Entry {
         let light = Shared.light
         let accent = Color(readableHex: Shared.defaults?.string(forKey: "w_accent") ?? "", onLight: light)
@@ -95,19 +105,28 @@ struct Provider: TimelineProvider {
             if l.uit { return "Daarna \(l.label), valt uit" }
             return "Daarna \(l.label)" + (l.lok.isEmpty ? "" : " in \(l.lok)") + ", " + (l.uur.isEmpty ? "om \(time(l.s))" : "\(l.uur)e uur")
         }
+        /* vakantie of vrije dag: geen les vandaag en de agenda zegt waarom (zoals op Android) */
+        let hadToday = all.contains { !$0.uit && Calendar.current.isDate($0.s, inSameDayAs: now) }
+        let weerLes = all.first { $0.s > now && !$0.uit } // de eerste les die doorgaat
+        if !hadToday, let f = freeDay(now), f.v || weerLes != nil {
+            let weer = weerLes.map { "Weer les \(dayWord($0.s, now).lowercased()) om \(time($0.s))" } ?? "Geniet ervan"
+            return Entry(date: now, when: f.t, vak: "Vrij", lok: "", info: weer, next: nil, uit: false, accent: accent, light: light)
+        }
         if let c = cur {
             let left = max(1, Int((c.e.timeIntervalSince(now) + 59) / 60))
-            return Entry(date: now, when: "Nu, \(uurUp(c))nog \(left) min", vak: c.label, lok: c.lok, info: info(c), next: next.map(daarna), uit: false, accent: accent, light: light)
+            return Entry(date: now, when: "Nu, \(uurUp(c))nog \(left) min", vak: c.label, lok: c.lok, info: info(c), next: next.flatMap { Calendar.current.isDate($0.s, inSameDayAs: now) ? daarna($0) : nil }, uit: false, accent: accent, light: light)
         }
         if let n = next {
             /* "Straks om 10:40, 4e uur" / "Morgen om 08:50, 2e uur" */
-            let day = Calendar.current.isDate(n.s, inSameDayAs: now) ? "Straks" : dayWord(n.s, now).capitalized
+            let day: String = Calendar.current.isDate(n.s, inSameDayAs: now) ? "Straks" : dayWord(n.s, now).prefix(1).uppercased() + dayWord(n.s, now).dropFirst()
             let when = day + " om " + time(n.s) + (n.uur.isEmpty ? "" : ", \(n.uur)e uur")
             let a = after.flatMap { Calendar.current.isDate($0.s, inSameDayAs: n.s) ? daarna($0) : nil }
             return Entry(date: now, when: when, vak: n.label, lok: n.uit ? "" : n.lok, info: info(n), next: a, uit: n.uit, accent: accent, light: light)
         }
-        return Entry(date: now, when: "W.S.P", vak: all.isEmpty ? "Rooster" : "Geen lessen meer", lok: "",
-                     info: all.isEmpty ? "Open de app om je rooster te laden" : "Open de app voor je rooster", next: nil, uit: false, accent: accent, light: light)
+        let weekend = !hadToday && !all.isEmpty && Calendar.current.isDateInWeekend(now)
+        return Entry(date: now, when: weekend ? "Weekend" : "C.R.H", vak: all.isEmpty ? "Rooster" : weekend ? "Vrij" : "Geen les", lok: "",
+                     info: all.isEmpty ? "Open de app om je rooster te laden" : hadToday ? "Je bent klaar voor vandaag" : "Open de app voor je rooster",
+                     next: nil, uit: false, accent: accent, light: light)
     }
 
     /* "3e uur, " bovenaan tijdens een les, zoals op Android (leeg als het uur onbekend is) */
@@ -123,6 +142,13 @@ struct Provider: TimelineProvider {
     func dayWord(_ d: Date, _ now: Date) -> String {
         let diff = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: now), to: Calendar.current.startOfDay(for: d)).day ?? 0
         if diff == 1 { return "morgen" }
+        /* verder dan een week (na een vakantie): "ma 4 jan" */
+        if diff > 6 {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "nl_NL")
+            f.dateFormat = "EE d MMM"
+            return f.string(from: d).replacingOccurrences(of: ".", with: "")
+        }
         return ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"][Calendar.current.component(.weekday, from: d) - 1]
     }
 }
@@ -143,7 +169,7 @@ struct WidgetView: View {
         switch family {
         case .accessoryInline:
             // één regel boven de klok op het toegangsscherm
-            Text(e.vak == "Rooster" || e.vak == "Geen lessen meer" ? "W.S.P" : "\(e.vak)\(e.uit ? " valt uit" : e.lok.isEmpty ? "" : " in " + e.lok), \(e.when.replacingOccurrences(of: "Straks om ", with: ""))")
+            Text(e.vak == "Rooster" ? "C.R.H" : e.vak == "Geen les" ? "Geen les" : e.vak == "Vrij" ? "Vrij · \(e.when)" : "\(e.vak)\(e.uit ? " valt uit" : e.lok.isEmpty ? "" : " in " + e.lok), \(e.when.replacingOccurrences(of: "Straks om ", with: ""))")
         case .accessoryCircular:
             VStack(spacing: 0) {
                 Text(e.vak).font(.system(size: 15, weight: .heavy)).minimumScaleFactor(0.5).lineLimit(1)
@@ -161,7 +187,7 @@ struct WidgetView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
             VStack(alignment: .leading, spacing: 4) {
-                Text(e.when).font(.system(size: 12, weight: .bold)).foregroundColor(e.accent).lineLimit(1)
+                Text(e.when).font(.system(size: 12, weight: .bold)).foregroundColor(e.accent).lineLimit(family == .systemSmall ? 2 : 1)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(e.vak).font(.system(size: family == .systemSmall ? 28 : 32, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
                     if !e.lok.isEmpty { Text(e.lok).font(.system(size: 15, weight: .semibold, design: .monospaced)).foregroundColor(.secondary).lineLimit(1) }

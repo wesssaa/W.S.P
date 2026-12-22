@@ -37,7 +37,7 @@
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end"
-            android:text="W.S.P" />
+            android:text="C.R.H" />
         <TextView
             android:id="@+id/w_badge"
             android:layout_width="wrap_content"

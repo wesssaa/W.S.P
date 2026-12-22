@@ -594,7 +594,7 @@ public class MainActivity extends Activity {
                 android.content.SharedPreferences sp = GradeChecker.prefs(MainActivity.this);
                 android.content.SharedPreferences.Editor ed = sp.edit();
                 for (String k : new String[] { "known", "grades_full_t", "bg_last", "last_r", "last_c", "last_h", "hw_known", "hw_items", "hw_rules", "remind_last", "rooster_key", "rooster_snap", "rooster_days",
-                        "zm_snap", "zm_school", "zm_token", "zm_sso", "zm_url", "w_lessons" }) ed.remove(k);
+                        "zm_snap", "zm_school", "zm_token", "zm_sso", "zm_url", "w_lessons", "w_free" }) ed.remove(k);
                 ed.commit();
                 try { Reminders.schedule(MainActivity.this); Reminders.logoutOwner(MainActivity.this); } catch (Throwable ignored) { }
                 NextLessonWidget.update(MainActivity.this);
@@ -964,10 +964,17 @@ public class MainActivity extends Activity {
 
         /* rooster voor de widget op het startscherm */
         @JavascriptInterface
-        public void setRoosterCache(String json, String accent) {
+        public void setRoosterCache(String json, String accent, String weeks) {
             if (!ok()) return;
-            try { NextLessonWidget.saveCache(getApplicationContext(), new org.json.JSONArray(json), accent); } catch (Throwable t) { CrashLog.write(MainActivity.this, "Widget-rooster", t); }
+            try { NextLessonWidget.saveWeeks(getApplicationContext(), new org.json.JSONArray(json), accent, new org.json.JSONArray(weeks)); } catch (Throwable t) { CrashLog.write(MainActivity.this, "Widget-rooster", t); }
         }
+        /* vrije dagen en vakanties, zodat de widget "Vrij" kan tonen */
+        @JavascriptInterface
+        public void setFreeDays(String json) {
+            if (!ok()) return;
+            try { NextLessonWidget.saveFree(getApplicationContext(), new org.json.JSONArray(json)); } catch (Throwable t) { CrashLog.write(MainActivity.this, "Widget-vrije dagen", t); }
+        }
+
         @JavascriptInterface
         public String nextReminders() {
             if (!ok()) return "[]";

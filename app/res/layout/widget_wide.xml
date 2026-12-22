@@ -64,7 +64,7 @@
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end"
-            android:text="W.S.P" />
+            android:text="C.R.H" />
         <TextView
             android:id="@+id/w_info"
             android:layout_width="match_parent"

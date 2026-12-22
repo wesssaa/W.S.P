@@ -57,6 +57,43 @@ public class NextLessonWidget extends AppWidgetProvider {
         Morning.schedule(ctx); /* nieuwe lessen bekend: de ochtendcontrole op de goede tijd zetten */
     }
 
+    /** Lessen uit de app: alleen de geladen weken [[van, tot]] vervangen, bekende lessen van andere weken blijven staan. */
+    static void saveWeeks(Context ctx, JSONArray lessons, String accent, JSONArray weeks) throws Exception {
+        JSONArray prev;
+        try { prev = new JSONArray(GradeChecker.prefs(ctx).getString("w_lessons", "[]")); } catch (Exception e) { prev = new JSONArray(); }
+        long old = System.currentTimeMillis() - 86400000L;
+        for (int i = 0; i < prev.length(); i++) {
+            JSONObject o = prev.getJSONObject(i);
+            boolean loaded = o.optLong("e") <= old;
+            for (int w = 0; w < weeks.length() && !loaded; w++)
+                loaded = o.optLong("s") >= weeks.getJSONArray(w).getLong(0) && o.optLong("s") < weeks.getJSONArray(w).getLong(1);
+            if (!loaded) lessons.put(o);
+        }
+        saveCache(ctx, lessons, accent);
+    }
+
+    /** Vrije dagen en vakanties bewaren: [{s, e, t, v}], v = de titel zegt zelf dat je vrij bent. */
+    static void saveFree(Context ctx, JSONArray free) {
+        SharedPreferences sp = GradeChecker.prefs(ctx);
+        if (free.toString().equals(sp.getString("w_free", ""))) return;
+        sp.edit().putString("w_free", free.toString()).apply();
+        update(ctx);
+    }
+
+    /* de vakantie of vrije dag van vandaag, of null */
+    static JSONObject freeToday(SharedPreferences sp, long now) throws Exception {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(now);
+        long from = GradeChecker.startOfDay(c), until = from + 86400000L;
+        JSONArray all = new JSONArray(sp.getString("w_free", "[]"));
+        JSONObject found = null;
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject f = all.getJSONObject(i);
+            if (f.optLong("s") < until && f.optLong("e") > from && (found == null || (!found.optBoolean("v") && f.optBoolean("v")))) found = f;
+        }
+        return found;
+    }
+
     /* de drie maten: 3x1 (deze klasse), 2x2 (Square) en 4x1 (Wide); zelfde inhoud, andere indeling.
        Overal staat wat en waar je daarna hebt: "Daarna 3e uur · AK · b151" */
     static final Class<?>[] KINDS = { NextLessonWidget.class, Square.class, Wide.class };
@@ -117,13 +154,16 @@ public class NextLessonWidget extends AppWidgetProvider {
         java.util.List<JSONObject> list = new java.util.ArrayList<>();
         for (int i = 0; i < all.length(); i++) list.add(all.getJSONObject(i));
         java.util.Collections.sort(list, (a, b) -> Long.compare(a.optLong("s"), b.optLong("s")));
+        boolean hadToday = false;
         for (JSONObject l : list) {
             long s = l.optLong("s"), e = l.optLong("e");
+            if (l.optBoolean("uit")) { /* uitval telt niet als les gehad */ }
+            else if (sameDay(s, now)) hadToday = true;
             if (e <= now) continue;
             if (s <= now && cur == null && !l.optBoolean("uit")) { cur = l; continue; }
             if (s > now) {
                 if (next == null) next = l;
-                else if (after == null) { after = l; break; }
+                else if (after == null) after = l; /* niet stoppen: hadToday moet alle lessen van vandaag zien */
             }
         }
 
@@ -131,13 +171,26 @@ public class NextLessonWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.w_badge, View.GONE);
         v.setViewVisibility(R.id.w_next, View.GONE);
         v.setViewVisibility(R.id.w_lok, View.GONE);
-        JSONObject shown = cur != null ? cur : next;
+        /* vakantie of vrije dag: geen les vandaag en de agenda zegt waarom. Zegt de titel zelf niet dat je vrij bent
+           (bijv. een sportdag), dan alleen als het rooster daarna wel bekend is */
+        JSONObject free = hadToday ? null : freeToday(sp, now), weer = null;
+        for (JSONObject l : list) if (l.optLong("s") > now && !l.optBoolean("uit")) { weer = l; break; } /* de eerste les die doorgaat */
+        if (free != null && !free.optBoolean("v") && weer == null) free = null;
+        boolean square = layout == R.layout.widget_square || layout == R.layout.widget_square_light;
+        boolean leeg = free == null && cur == null && next == null && all.length() > 0;
+        /* "Geen les" is in de 2x2 iets te breed voor de grote letters */
+        v.setTextViewTextSize(R.id.w_vak, android.util.TypedValue.COMPLEX_UNIT_SP, square ? (leeg ? 24 : 28) : layout == R.layout.widget_wide || layout == R.layout.widget_wide_light ? 22 : 20);
+        JSONObject shown = free != null ? null : cur != null ? cur : next;
         // lokaal los rechts naast het vak, zodat het nooit wordt afgekapt
         if (shown != null && !shown.optBoolean("uit") && !shown.optString("lok", "").isEmpty()) {
             v.setViewVisibility(R.id.w_lok, View.VISIBLE);
             v.setTextViewText(R.id.w_lok, shown.optString("lok"));
         }
-        if (cur != null) {
+        if (free != null) {
+            v.setTextViewText(R.id.w_when, free.optString("t", "Vrij"));
+            v.setTextViewText(R.id.w_vak, "Vrij");
+            v.setTextViewText(R.id.w_info, weer != null ? "Weer les " + dayWord(weer.optLong("s"), now).toLowerCase(Locale.ROOT) + " om " + time(weer.optLong("s")) : "Geniet ervan");
+        } else if (cur != null) {
             long left = Math.max(1, (cur.optLong("e") - now + 59999) / 60000);
             v.setTextViewText(R.id.w_when, "Nu, " + (wide ? uurUp(cur) : "") + "nog " + left + " min");
             v.setTextViewText(R.id.w_vak, label(cur));
@@ -161,9 +214,13 @@ public class NextLessonWidget extends AppWidgetProvider {
             }
             boundary = s;
         } else {
-            v.setTextViewText(R.id.w_when, "C.R.H");
-            v.setTextViewText(R.id.w_vak, all.length() == 0 ? "Rooster" : "Geen lessen meer");
-            v.setTextViewText(R.id.w_info, all.length() == 0 ? "Open de app om je rooster te laden" : "Open de app voor je rooster");
+            Calendar today = Calendar.getInstance();
+            today.setTimeInMillis(now);
+            int wd = today.get(Calendar.DAY_OF_WEEK);
+            boolean weekend = !hadToday && all.length() > 0 && (wd == Calendar.SATURDAY || wd == Calendar.SUNDAY);
+            v.setTextViewText(R.id.w_when, weekend ? "Weekend" : "C.R.H");
+            v.setTextViewText(R.id.w_vak, all.length() == 0 ? "Rooster" : weekend ? "Vrij" : "Geen les");
+            v.setTextViewText(R.id.w_info, all.length() == 0 ? "Open de app om je rooster te laden" : hadToday ? "Je bent klaar voor vandaag" : "Open de app voor je rooster");
         }
         schedule(ctx, Math.max(now + 60000L, boundary + 1000L));
         return v;
@@ -240,6 +297,13 @@ public class NextLessonWidget extends AppWidgetProvider {
         if (sameDay(s, now + 86400000L)) return "Morgen";
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(s);
+        /* verder dan een week (na een vakantie): "Maandag" alleen zegt dan niet welke, dus "ma 4 jan" */
+        Calendar n = Calendar.getInstance();
+        n.setTimeInMillis(now);
+        /* in hele dagen (afronden: bij de zomertijd is een dag 23 of 25 uur) */
+        if (Math.round((GradeChecker.startOfDay((Calendar) c.clone()) - GradeChecker.startOfDay(n)) / 86400000.0) > 6)
+            return new String[] { "", "Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za" }[c.get(Calendar.DAY_OF_WEEK)] + " " + c.get(Calendar.DAY_OF_MONTH) + " "
+                    + new String[] { "jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec" }[c.get(Calendar.MONTH)];
         return new String[] { "", "Zondag", "Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag" }[c.get(Calendar.DAY_OF_WEEK)];
     }
 

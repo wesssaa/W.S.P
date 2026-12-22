@@ -75,11 +75,32 @@ enum WidgetData {
         return ent["com.apple.security.application-groups"] as? [String] ?? []
     }
 
+    /* lessen uit de app: alleen de geladen weken [[van, tot]] vervangen, bekende lessen van andere weken blijven staan */
+    static func saveWeeks(_ lessons: [[String: Any]], accent: String?, weeks: [[NSNumber]]) {
+        var all = lessons
+        let old = (Date().timeIntervalSince1970 - 86400) * 1000
+        if let d = Prefs.string("w_lessons").data(using: .utf8), let prev = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] {
+            for o in prev {
+                let st = (o["s"] as? NSNumber)?.doubleValue ?? 0, en = (o["e"] as? NSNumber)?.doubleValue ?? 0
+                let loaded = weeks.contains { $0.count == 2 && st >= $0[0].doubleValue && st < $0[1].doubleValue }
+                if !loaded && en > old { all.append(o) }
+            }
+        }
+        saveLessons(all, accent: accent)
+    }
+
     static func saveLessons(_ lessons: [[String: Any]], accent: String?) {
         let json = lessons.jsonArrayString
         Prefs.set("w_lessons", json)
         shared.set(json, forKey: "w_lessons")
         if let a = accent, a.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil { shared.set(a, forKey: "w_accent") }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /* vrije dagen en vakanties [{s, e, t, v}], zodat de widget "Vrij" kan tonen */
+    static func saveFree(_ json: String) {
+        if json == shared.string(forKey: "w_free") { return }
+        shared.set(json, forKey: "w_free")
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -93,6 +114,7 @@ enum WidgetData {
 
     static func clear() {
         shared.removeObject(forKey: "w_lessons")
+        shared.removeObject(forKey: "w_free")
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
