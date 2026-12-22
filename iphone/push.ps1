@@ -24,9 +24,12 @@ $head = Api GET "repos/$Repo/git/ref/heads/main"
 $parent = $head.object.sha
 
 $tree = @()
-Get-ChildItem $root -Recurse -File -Force | ForEach-Object {
-  $rel = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
-  $blob = Api POST "repos/$Repo/git/blobs" @{ content = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); encoding = 'base64' }
+# alleen bestanden die git kent: een genegeerd bestand (sleutel, wachtwoord) kan zo nooit mee naar de openbare repo
+$files = @(git -C $root ls-files)
+if ($LASTEXITCODE -ne 0 -or $files.Count -eq 0) { throw 'git ls-files gaf geen bestanden' }
+$files | ForEach-Object {
+  $rel = $_
+  $blob = Api POST "repos/$Repo/git/blobs" @{ content = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root $rel))); encoding = 'base64' }
   $tree += @{ path = $rel; mode = '100644'; type = 'blob'; sha = $blob.sha }
 }
 $t = Api POST "repos/$Repo/git/trees" @{ tree = $tree }

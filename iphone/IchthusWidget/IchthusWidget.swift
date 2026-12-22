@@ -123,9 +123,11 @@ struct Provider: TimelineProvider {
             let a = after.flatMap { Calendar.current.isDate($0.s, inSameDayAs: n.s) ? daarna($0) : nil }
             return Entry(date: now, when: when, vak: n.label, lok: n.uit ? "" : n.lok, info: info(n), next: a, uit: n.uit, accent: accent, light: light)
         }
-        let weekend = !hadToday && !all.isEmpty && Calendar.current.isDateInWeekend(now)
-        return Entry(date: now, when: weekend ? "Weekend" : "C.R.H", vak: all.isEmpty ? "Rooster" : weekend ? "Vrij" : "Geen les", lok: "",
-                     info: all.isEmpty ? "Open de app om je rooster te laden" : hadToday ? "Je bent klaar voor vandaag" : "Open de app voor je rooster",
+        /* leeg maar wel opgehaald = geen les, niet "nog laden" */
+        let loaded = Shared.defaults?.object(forKey: "w_lessons") != nil
+        let weekend = !hadToday && loaded && Calendar.current.isDateInWeekend(now)
+        return Entry(date: now, when: weekend ? "Weekend" : "C.R.H", vak: !loaded ? "Rooster" : weekend ? "Vrij" : "Geen les", lok: "",
+                     info: !loaded ? "Open de app om je rooster te laden" : hadToday ? "Je bent klaar voor vandaag" : "Open de app voor je rooster",
                      next: nil, uit: false, accent: accent, light: light)
     }
 
@@ -179,7 +181,7 @@ struct WidgetView: View {
             .modifier(CircleBackground())
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text(e.when).font(.system(size: 11, weight: .bold)).widgetAccentable()
+                Text(e.when).font(.system(size: 11, weight: .bold)).lineLimit(1).widgetAccentable()
                 Text(e.vak + (e.lok.isEmpty ? "" : " · " + e.lok)).font(.system(size: 15, weight: .heavy)).lineLimit(1)
                 /* toegangsscherm: op de derde regel wat en waar je daarna hebt (als dat er is), anders de tijden */
                 Text(e.uit ? "Valt uit" : e.next ?? e.info).font(.system(size: 11)).lineLimit(1)

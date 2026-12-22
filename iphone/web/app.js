@@ -2276,6 +2276,8 @@
   .listrow { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .listrow:last-child { border-bottom: 0; }
   .listrow b { font-variant-numeric: tabular-nums; text-align: right; }
+  /* Accounts: altijd één regel, anders wordt de ruimte tot de knop eronder ongelijk */
+  .listrow .acc { min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .linkbtn { appearance: none; width: 100%; text-align: left; border: 0; background: none; color: var(--fg); font: 600 15px var(--f-body); padding: 13px 0; border-bottom: 1px solid var(--line); }
   .linkbtn:last-child { border-bottom: 0; }
   .linkbtn.red { color: var(--red); }
@@ -3408,13 +3410,19 @@
         await new Promise(r => setTimeout(r, 1500));
         S.grades = await loadGrades(full);
       }
+      /* intussen uitgelogd: deze cijfers horen bij de vorige leerling, niets meer bewaren of terugzetten */
+      if (S.loggingOut) { S.grades = null; S.loadingGrades = false; spinning(false); return; }
       S.gradesErr = null;
       ls.set('cp:cache:grades', S.grades);
       /* weer ingelogd: je geopende cijfers enz. van de vorige keer terugzetten */
       if (S.grades.student && restoreAccount(S.grades.student)) S.remChanged = true;
       /* reminders horen bij je account: andere leerling ingelogd, dan diens reminders */
       try {
-        if (S.grades.student && Native && Native.setRemOwner && Native.setRemOwner(S.grades.student) && (S.tab === 'rooster' || S.tab === 'meer')) S.remChanged = true;
+        if (S.grades.student && Native && Native.setRemOwner && Native.setRemOwner(S.grades.student)) {
+          /* andere leerling: de app-kant wiste de lessen van de vorige uit de widget. Wat net voor jou is opgehaald opnieuw sturen */
+          Object.keys(widgetWeeks).forEach(k => pushWidget(+k));
+          if (S.tab === 'rooster' || S.tab === 'meer') S.remChanged = true;
+        }
       } catch (e) {}
     } catch (e) {
       S.gradesErr = e;
@@ -4578,6 +4586,7 @@
   const weekCache = {
     get: (name, key) => (ls.get('cp:wk:' + name, {}) || {})[key] || null,
     set(name, key, v) {
+      if (S.loggingOut) return; /* een antwoord dat na Uitloggen binnenkomt hoort bij de vorige leerling */
       const c = ls.get('cp:wk:' + name, {}) || {};
       c[key] = v;
       const out = {};
@@ -4597,7 +4606,7 @@
       const same = JSON.stringify(v) === JSON.stringify((isR ? S.rooster : S.hw)[key]);
       (isR ? S.rooster : S.hw)[key] = v;
       if (!v.unsure) weekCache.set(name, key, v);
-      if (isR) pushWidget();
+      if (isR) pushWidget(key);
       const onIt = S.tab === tab && (isR ? S.rMonday : S.hwMonday).getTime() === key;
       /* je kijkt al naar deze huiswerkweek: wat er net binnenkwam telt niet mee voor het getalletje (ook als er een venster open staat) */
       if (!isR && onIt) { const p = hwPending(); Object.keys(p).forEach(id => { if (p[id] === key) delete p[id]; }); setHwPending(p); }
@@ -4919,22 +4928,28 @@
     </div>`;
   }
 
-  /* komende lessen uit alle geladen weken naar de widget op het startscherm */
-  function pushWidget() {
+  /* de lessen van de week die net is opgehaald naar de widget op het startscherm. Alleen die week: een oudere week uit het
+     geheugen zou anders uitval wissen die de achtergrondcontrole al had gezien */
+  const widgetWeeks = {};
+  function pushWidget(key) {
+    const days = S.rooster[key];
+    if (S.loggingOut || !days) return;
     setHeader(title.dataset.t || title.innerHTML); /* rooster geladen: nu is ook je klas bekend (bovenin naast je naam) */
     if (!Native || !Native.setRoosterCache) return;
     const t0 = dayStart(now()).getTime(), out = [];
     pushFree();
-    Object.values(S.rooster).forEach(days => (days || []).forEach(d => (d.lessons || []).forEach(l => {
+    if (!days.length) return; /* het portaal geeft soms een lege week terug: dan de bekende lessen laten staan */
+    widgetWeeks[key] = 1;
+    days.forEach(d => (d.lessons || []).forEach(l => {
       const [a, b0] = (l.tijd || '').split('-').map(toMin), b = lesEnd(a, b0); /* widget: les tot 12:10, niet tot 12:20 */
       if (a == null || b == null || l.keuze) return; /* een keuze-uur is (nog) geen les van jou */
       const s = d.date + a * 60000, e = d.date + b * 60000;
       /* ook de lessen van vandaag die al voorbij zijn: zo weet de widget dat je vandaag les had (en niet vrij was) */
       if (e > t0) out.push({ s, e, vak: l.vak || '', lok: l.lokaal || '', uit: !!l.uitval, uur: l.uur || '' });
-    })));
-    /* alleen de weken die nu geladen zijn vervangen; lessen van andere weken laat de widget staan */
-    const weeks = Object.keys(S.rooster).filter(k => S.rooster[k]).map(k => [+k, addDays(new Date(+k), 7).getTime()]);
-    if (out.length) try { Native.setRoosterCache(JSON.stringify(out), widgetAccent(), JSON.stringify(weeks)); } catch (e) {}
+    }));
+    /* alleen deze week vervangen (ook als er geen les meer in staat); lessen van andere weken laat de widget staan */
+    const weeks = [[+key, addDays(new Date(+key), 7).getTime()]];
+    try { Native.setRoosterCache(JSON.stringify(out), widgetAccent(), JSON.stringify(weeks)); } catch (e) {}
   }
 
   /* streepje op de hoogte van "nu" (zoals in een agenda), en in de weekweergave een lichte achtergrond achter vandaag.
@@ -5182,7 +5197,7 @@
     if (!S.rooster[key]) {
       shell(skeleton('rooster'));
       spinning(true);
-      try { S.rooster[key] = await loadRooster(mon); S.fresh['r' + key] = Date.now(); weekCache.set('r', key, S.rooster[key]); pushWidget(); }
+      try { S.rooster[key] = await loadRooster(mon); S.fresh['r' + key] = Date.now(); weekCache.set('r', key, S.rooster[key]); pushWidget(key); }
       catch (e) { spinning(false); if (S.tab !== 'rooster' || S.rMonday.getTime() !== key) return; if (e.message === 'login') { const nf = notFetched('r', key, 'rooster', m => { S.rMonday = m; renderRooster(); }, () => S.tab === 'rooster' && S.rMonday.getTime() === key, renderRooster); shell(nf.html); nf.bind(); return; } return shell(errBox(e)); }
       spinning(false);
       if (S.tab !== 'rooster' || S.rMonday.getTime() !== key) return;
@@ -6821,6 +6836,8 @@
   /* uitloggen: een andere leerling heeft ander rooster en andere cijfers: alles van deze leerling weg, ook Zermelo.
      Thema, icoon en geluid blijven staan (die horen bij de telefoon) */
   function logoutAll() {
+    if (Native && !DEMO) S.loggingOut = true;
+    S.rooster = {};
     zermeloUnlink();
     stashAccount();
     ['cp:cache:grades', 'cijferpacks:v1', 'cp:hwdone', 'cp:hwrules', 'cp:hwseen', 'cp:docenten', 'cp:roosterKey', 'cp:zmurl2', 'cp:calcTarget', 'cp:zmAsked', 'cp:abs', 'cp:wk:r', 'cp:wk:hw', 'cp:absSeen', 'cp:absHidden', 'cp:tourDone', 'cp:klas', 'cp:ownHw', 'cp:nicks', 'cp:hwNew', 'cp:lokSeen']
@@ -7024,10 +7041,10 @@
           <div data-zmfound></div>
           <button class="linkbtn" data-a="nicks" style="border-bottom:0;padding-bottom:0;margin-top:6px"></button></div>` : ''}
         <div class="card-box"><div class="setting-h">Accounts</div>
-          <div class="listrow" style="border-bottom:0;padding-bottom:2px"><b>School</b><span class="${schOut ? '' : 'muted'}" style="text-align:right${schOut ? ';color:var(--red)' : ''}">${schOut ? 'Uitgelogd' : 'Ingelogd'}${!schOut && S.grades && S.grades.student ? ' als ' + esc(S.grades.student) : ''}</span></div>
+          <div class="listrow" style="border-bottom:0;padding-bottom:2px"><b>School</b><span class="acc${schOut ? '' : ' muted'}" style="${schOut ? 'color:var(--red)' : ''}">${schOut ? 'Uitgelogd' : 'Ingelogd'}${!schOut && S.grades && S.grades.student ? ' als ' + esc(S.grades.student) : ''}</span></div>
           ${schOut ? '<button class="linkbtn" data-a="acrelog">Opnieuw inloggen bij school ›</button>' : ''}
           <button class="linkbtn red" data-a="logout">Uitloggen</button>
-          <div class="listrow" style="border-bottom:0;padding-bottom:2px;margin-top:4px"><b>Zermelo</b><span class="muted" style="text-align:right${zm && S.zmNeedLogin ? ';color:var(--red)' : ''}">${zm ? (S.zmNeedLogin ? 'Uitgelogd' : 'Gekoppeld met ' + esc(zm.school) + (zm.sso ? ' · schoolaccount' : '')) : 'Niet gekoppeld'}</span></div>
+          <div class="listrow" style="border-bottom:0;padding-bottom:2px;margin-top:4px"><b>Zermelo</b><span class="acc muted" style="${zm && S.zmNeedLogin ? 'color:var(--red)' : ''}">${zm ? (S.zmNeedLogin ? 'Uitgelogd' : 'Gekoppeld met ' + esc(zm.school)) : 'Niet gekoppeld'}</span></div>
           ${zm ? `${S.zmNeedLogin ? '<button class="linkbtn" data-a="acrelogzm">Opnieuw inloggen bij Zermelo ›</button>' : ''}<button class="linkbtn red" data-a="zmoff" style="border-bottom:0">Ontkoppelen</button>`
             : `<p class="small muted">Koppel Zermelo voor je actuele rooster met uitval.</p><button class="linkbtn" data-a="zmon" style="border-bottom:0">Zermelo koppelen ›</button>`}
         </div>
@@ -7473,7 +7490,10 @@
   const readNativeOut = () => { try { S.nativeOut = !!(Native && Native.schoolOut && Native.schoolOut()); } catch (e) { S.nativeOut = false; } };
   readNativeOut();
   /* terug in de app: misschien kwam de melding intussen (de app lag stil op de achtergrond) */
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; readNativeOut(); if (S.nativeOut && needsSchool(S.tab)) promptLogin(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; readNativeOut();
+    /* niet over het openen van een cijfer of een open venster heen: dan vraagt go() het bij het volgende tabblad */
+    if (S.nativeOut && needsSchool(S.tab) && !S.packBusy && !sh.querySelector('.modal, .ov, .panel, .terms, .tour')) promptLogin();
+  });
   if (window.__cpStartTab) {
     if (window.__cpStartTab === 'login') S.wantLogin = Date.now();
     S.tab = window.__cpStartTab === 'packs' || window.__cpStartTab === 'login' ? 'cijfers' : window.__cpStartTab;

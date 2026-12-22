@@ -596,6 +596,7 @@ public class MainActivity extends Activity {
                 for (String k : new String[] { "known", "grades_full_t", "bg_last", "last_r", "last_c", "last_h", "hw_known", "hw_items", "hw_rules", "remind_last", "rooster_key", "rooster_snap", "rooster_days",
                         "zm_snap", "zm_school", "zm_token", "zm_sso", "zm_url", "w_lessons", "w_free" }) ed.remove(k);
                 ed.commit();
+                GradeChecker.schoolOk(MainActivity.this); /* de melding "Uitgelogd bij school" en de teller horen bij de vorige login */
                 try { Reminders.schedule(MainActivity.this); Reminders.logoutOwner(MainActivity.this); } catch (Throwable ignored) { }
                 NextLessonWidget.update(MainActivity.this);
                 android.webkit.WebStorage.getInstance().deleteOrigin("https://ichthus.zportal.nl");

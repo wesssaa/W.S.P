@@ -198,6 +198,7 @@ public class Reminders {
         if (!cur.isEmpty()) {
             e.putString(cur, sp.getString("own_rem", "[]"));
             list = sp.getString(key, "[]");
+            e.remove("w_lessons"); /* de lessen van de vorige leerling niet in de widget laten staan */
         } else {
             /* nog niemand bekend (eerste keer, of net uitgelogd): wat er staat hoort bij deze leerling, plus wat er eerder voor hem bewaard is */
             JSONArray a = ownList(ctx);
@@ -206,6 +207,7 @@ public class Reminders {
         }
         e.putString("own_rem", list).putString("own_owner", key).remove(key).commit();
         scheduleOwn(ctx);
+        if (!cur.isEmpty()) NextLessonWidget.update(ctx);
         return true;
     }
 

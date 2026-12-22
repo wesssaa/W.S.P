@@ -136,6 +136,7 @@ enum Reminders {
         if !cur.isEmpty {
             Prefs.set(cur, mine)
             listJSON = Prefs.string(key, "[]")
+            WidgetData.clearLessons() // de lessen van de vorige leerling niet in de widget laten staan
         } else {
             // nog niemand bekend (eerste keer, of net uitgelogd): wat er staat hoort bij deze leerling, plus wat er eerder voor hem bewaard is
             let saved = (Prefs.string(key, "[]").data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []

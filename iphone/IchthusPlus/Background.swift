@@ -112,6 +112,13 @@ enum WidgetData {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /* de lessen van een vorige leerling of koppeling weg */
+    static func clearLessons() {
+        Prefs.d.removeObject(forKey: "w_lessons")
+        shared.removeObject(forKey: "w_lessons")
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     static func clear() {
         shared.removeObject(forKey: "w_lessons")
         shared.removeObject(forKey: "w_free")

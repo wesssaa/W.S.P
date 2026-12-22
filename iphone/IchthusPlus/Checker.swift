@@ -333,6 +333,8 @@ enum Checker {
             return // anders: de app vraagt om opnieuw in te loggen
         }
         if code != 200 { throw HTTPError(code: code) }
+        /* intussen uitgelogd of een andere koppeling: dit antwoord hoort bij de vorige */
+        guard Prefs.string("zm_token") == token else { return }
         let list = (((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["response"] as? [String: Any])?["data"] as? [[String: Any]] ?? []
 
         var snap: [String: String] = [:], info: [String: [String]] = [:]
@@ -360,7 +362,8 @@ enum Checker {
             }
         }
         merged += widget
-        if !merged.isEmpty { WidgetData.saveLessons(merged, accent: nil) }
+        /* ook opslaan als school de laatste lessen heeft weggehaald */
+        if !merged.isEmpty || Prefs.d.object(forKey: "w_lessons") != nil { WidgetData.saveLessons(merged, accent: nil) }
         let prev = Prefs.d.dictionary(forKey: "zm_snap") as? [String: String]
         Prefs.set("zm_snap", snap)
         guard let pv = prev, notify else { return }

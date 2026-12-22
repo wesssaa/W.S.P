@@ -58,7 +58,7 @@ public class NextLessonWidget extends AppWidgetProvider {
     }
 
     /** Lessen uit de app: alleen de geladen weken [[van, tot]] vervangen, bekende lessen van andere weken blijven staan. */
-    static void saveWeeks(Context ctx, JSONArray lessons, String accent, JSONArray weeks) throws Exception {
+    static synchronized void saveWeeks(Context ctx, JSONArray lessons, String accent, JSONArray weeks) throws Exception {
         JSONArray prev;
         try { prev = new JSONArray(GradeChecker.prefs(ctx).getString("w_lessons", "[]")); } catch (Exception e) { prev = new JSONArray(); }
         long old = System.currentTimeMillis() - 86400000L;
@@ -147,6 +147,7 @@ public class NextLessonWidget extends AppWidgetProvider {
                 .putExtra("tab", "rooster");
         v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(ctx, 950, open /* eigen nummer: 900 is de testmelding */, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
 
+        boolean loaded = sp.contains("w_lessons"); /* leeg maar wel opgehaald = geen les, niet "nog laden" */
         JSONArray all = new JSONArray(sp.getString("w_lessons", "[]"));
         long now = System.currentTimeMillis();
         JSONObject cur = null, next = null, after = null;
@@ -177,7 +178,7 @@ public class NextLessonWidget extends AppWidgetProvider {
         for (JSONObject l : list) if (l.optLong("s") > now && !l.optBoolean("uit")) { weer = l; break; } /* de eerste les die doorgaat */
         if (free != null && !free.optBoolean("v") && weer == null) free = null;
         boolean square = layout == R.layout.widget_square || layout == R.layout.widget_square_light;
-        boolean leeg = free == null && cur == null && next == null && all.length() > 0;
+        boolean leeg = free == null && cur == null && next == null && loaded;
         /* "Geen les" is in de 2x2 iets te breed voor de grote letters */
         v.setTextViewTextSize(R.id.w_vak, android.util.TypedValue.COMPLEX_UNIT_SP, square ? (leeg ? 24 : 28) : layout == R.layout.widget_wide || layout == R.layout.widget_wide_light ? 22 : 20);
         JSONObject shown = free != null ? null : cur != null ? cur : next;
@@ -217,10 +218,10 @@ public class NextLessonWidget extends AppWidgetProvider {
             Calendar today = Calendar.getInstance();
             today.setTimeInMillis(now);
             int wd = today.get(Calendar.DAY_OF_WEEK);
-            boolean weekend = !hadToday && all.length() > 0 && (wd == Calendar.SATURDAY || wd == Calendar.SUNDAY);
+            boolean weekend = !hadToday && loaded && (wd == Calendar.SATURDAY || wd == Calendar.SUNDAY);
             v.setTextViewText(R.id.w_when, weekend ? "Weekend" : "C.R.H");
-            v.setTextViewText(R.id.w_vak, all.length() == 0 ? "Rooster" : weekend ? "Vrij" : "Geen les");
-            v.setTextViewText(R.id.w_info, all.length() == 0 ? "Open de app om je rooster te laden" : hadToday ? "Je bent klaar voor vandaag" : "Open de app voor je rooster");
+            v.setTextViewText(R.id.w_vak, !loaded ? "Rooster" : weekend ? "Vrij" : "Geen les");
+            v.setTextViewText(R.id.w_info, !loaded ? "Open de app om je rooster te laden" : hadToday ? "Je bent klaar voor vandaag" : "Open de app voor je rooster");
         }
         schedule(ctx, Math.max(now + 60000L, boundary + 1000L));
         return v;

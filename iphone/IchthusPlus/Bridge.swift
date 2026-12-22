@@ -79,6 +79,7 @@ final class Bridge {
             Prefs.set("zm_token", s(1))
             Prefs.set("zm_sso", false)
             Prefs.d.removeObject(forKey: "zm_snap")
+            WidgetData.clearLessons() // andere koppeling: de oude lessen horen niet meer in de widget
         case "zermeloSso":
             let url = s(0), silent = b(1)
             guard url.hasPrefix("https://"), let u = URL(string: url) else { break }
@@ -187,6 +188,7 @@ final class Bridge {
     /* alles van deze leerling weg: Zermelo-koppeling en de inlog (cookies). Thema en icoon blijven staan. */
     private func logout() {
         Prefs.clearAccount()
+        Checker.schoolOk() // de melding "Uitgelogd bij school" en de teller horen bij de vorige login
         Reminders.logoutOwner()
         HomeworkReminders.schedule() // het huiswerk van deze leerling is weg, dus ook de herinneringen ervan
         WidgetData.clear()

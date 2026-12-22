@@ -479,6 +479,9 @@ public class GradeChecker {
         org.json.JSONArray data = new JSONObject(read(c.getInputStream())).getJSONObject("response").getJSONArray("data");
         c.disconnect();
 
+        /* intussen uitgelogd of een andere koppeling: dit antwoord hoort bij de vorige */
+        if (!token.equals(sp.getString("zm_token", ""))) return;
+
         JSONObject snap = new JSONObject();
         Map<String, String[]> info = new HashMap<>(); // sleutel -> {dag, uur, vak}
         org.json.JSONArray widget = new org.json.JSONArray();
@@ -497,6 +500,7 @@ public class GradeChecker {
         }
         /* de widget kent meer weken (van de app); hier zijn maar 3 dagen opgehaald. Alleen die dagen vervangen en de rest laten
            staan, anders stond er vrijdagavond tot maandag "Geen lessen meer" */
+        synchronized (NextLessonWidget.class) { /* niet tegelijk met lessen die de app stuurt */
         org.json.JSONArray merged = new org.json.JSONArray();
         long fromMs = from * 1000, untilMs = until * 1000, old = System.currentTimeMillis() - 86400000L;
         try {
@@ -508,7 +512,9 @@ public class GradeChecker {
             }
         } catch (Exception ignored) { }
         for (int i = 0; i < widget.length(); i++) merged.put(widget.get(i));
-        if (merged.length() > 0) NextLessonWidget.saveCache(ctx, merged, null);
+        /* ook opslaan als school de laatste lessen heeft weggehaald */
+        if (merged.length() > 0 || sp.contains("w_lessons")) NextLessonWidget.saveCache(ctx, merged, null);
+        }
         String prevRaw = sp.getString("zm_snap", null);
         sp.edit().putString("zm_snap", snap.toString()).apply();
         if (prevRaw == null || !notify) return;
@@ -554,7 +560,8 @@ public class GradeChecker {
     }
 
     static void setZermelo(Context ctx, String school, String token) {
-        prefs(ctx).edit().putString("zm_school", school).putString("zm_token", token).putBoolean("zm_sso", false).remove("zm_snap").apply();
+        prefs(ctx).edit().putString("zm_school", school).putString("zm_token", token).putBoolean("zm_sso", false).remove("zm_snap").remove("w_lessons").apply();
+        NextLessonWidget.update(ctx); /* andere koppeling: de oude lessen horen niet meer in de widget */
     }
 
     static void setZermeloSso(Context ctx, String school, String token, String url) {
