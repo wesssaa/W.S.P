@@ -170,6 +170,8 @@
        Pas hier, na de controle hierboven: een pagina "sessie verlopen" (ook gewoon 200) is geen bewijs dat je ingelogd bent */
     if (mustHave || doc.querySelector('.wp3-portal-main, .main-content')) {
       S.okAt = Date.now(); S.wantLogin = 0; /* weer ingelogd: een tik op de melding hoeft niet meer naar het inlogscherm */
+      /* de melding "Uitgelogd bij school" (als die er nog staat) weg, en de achtergrondcontrole weet weer dat je bent ingelogd */
+      if (S.nativeOut !== false) { S.nativeOut = false; try { if (Native && Native.schoolOk) Native.schoolOk(); } catch (e) {} }
       if (S.outCheck && S.outCheck.out) S.outCheck = null;
       if (S.schoolOut || sh.querySelector('.modal.relog')) setTimeout(schoolBack, 0); else S.schoolOut = false;
     }
@@ -768,7 +770,8 @@
     m.querySelector('[data-a=ok]').onclick = ok;
     [nrI, nmI].forEach(i => { if (i) i.onkeydown = e => { if (e.key === 'Enter') ok(); }; });
     const del = m.querySelector('[data-a=del]');
-    if (del) del.onclick = () => { nickSet(nr, ''); m.remove(); toast('Naam weggehaald'); if (after) after(nr); };
+    if (del) del.onclick = () => confirmSheet('Naam weghalen?', `De naam "${old}" bij leerling ${nr} wordt weggehaald. Het rooster van deze leerling kun je gewoon nog bekijken.`, 'Weghalen',
+      () => { nickSet(nr, ''); m.remove(); buzz(8); toast('Naam weggehaald'); if (after) after(nr); });
     app.appendChild(m);
     setTimeout(() => (nrI || nmI).focus(), 50);
   }
@@ -786,7 +789,8 @@
         <button class="btn ghost" data-a="close">Sluiten</button></div>`;
       m.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => { m.remove(); const p = otherRooster(b.dataset.open, 'Leerling ' + b.dataset.open); if (p && onChange) p.onNick = onChange; }; });
       m.querySelectorAll('[data-edit]').forEach(b => { b.onclick = () => nickSheet(b.dataset.edit, () => { show(); if (onChange) onChange(); }); });
-      m.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => { nickSet(b.dataset.del, ''); buzz(8); toast('Naam weggehaald'); show(); if (onChange) onChange(); }; });
+      m.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => confirmSheet('Naam weghalen?', `De naam "${nickOf(b.dataset.del)}" bij leerling ${b.dataset.del} wordt weggehaald. Het rooster van deze leerling kun je gewoon nog bekijken.`, 'Weghalen',
+        () => { nickSet(b.dataset.del, ''); buzz(8); toast('Naam weggehaald'); show(); if (onChange) onChange(); }); });
       m.querySelector('[data-a=add]').onclick = () => nickSheet('', () => { show(); if (onChange) onChange(); });
     };
     m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-a=close]')) m.remove(); });
@@ -3040,7 +3044,7 @@
       setTimeout(() => ghost.remove(), 340);
     }
     /* uitgelogd bij school en je gaat naar een tabblad dat die inlog nodig heeft: nu pas vragen */
-    if (S.schoolOut && !S.loginAsked && needsSchool(tab)) setTimeout(() => promptLogin(!!S.simOut), 350);
+    if (S.schoolOut && !S.loginAsked && needsSchool(tab)) setTimeout(() => promptLogin(!!S.simOut), 200);
   }
   function render() {
     updateNav();
@@ -3094,6 +3098,15 @@
      na het inloggen, terwijl het portaal de login nog afrondt) is nog geen uitloggen. Geen internet: niet zeker, dus nee */
   async function reallyLoggedOut() {
     if (DEMO) return true;
+    /* de achtergrondcontrole zag al (twee keer) dat je bent uitgelogd en gaf de melding, of je tikte op die melding:
+       dan niet nog seconden lang navragen en stil proberen. Eén keer kort kijken is genoeg, dan meteen inloggen */
+    /* niet vlak na het opnieuw inloggen: dan rondt het portaal de login soms nog af, en dat is geen uitloggen */
+    if (!(S.justBack && performance.now() < 30000) && (S.nativeOut || (S.wantLogin && Date.now() - S.wantLogin < 120000))) {
+      /* één haperende aanvraag is nog geen uitloggen: dan na een halve seconde nog één keer kijken */
+      if (!(await outOnce())) return false;
+      await new Promise(res => setTimeout(res, 500));
+      return outOnce();
+    }
     if (!(await outChecked())) return false;
     /* uitgelogd bij het portaal, maar Microsoft weet vaak nog wie je bent: dan eerst onzichtbaar opnieuw inloggen.
        Lukt dat, dan ben je dus niet (meer) uitgelogd en vraagt de app niets */
@@ -4533,12 +4546,29 @@
       <button class="ibtn" data-w="${which}" data-d="7" aria-label="Volgende week">›</button></div>`;
   }
   function bindWeekNav(key, rerender) {
-    main.querySelectorAll('[data-w]').forEach(b => {
-      b.onclick = () => { S[key] = addDays(S[key], +b.dataset.d); if (key === 'rMonday') S.rDay = null; rerender(); };
-    });
-    main.querySelectorAll('[data-today]').forEach(b => {
-      b.onclick = () => { S[key] = defaultMonday(); if (key === 'rMonday') S.rDay = null; rerender(); };
-    });
+    /* het doel pas uitrekenen nadat een vorige tik is afgemaakt: twee keer snel tikken = twee weken verder */
+    const to = target => {
+      weekFlush();
+      const mon = target(), set = () => { S[key] = mon; if (key === 'rMonday') S.rDay = null; rerender(); };
+      if (+mon === +S[key]) set(); /* al deze week (Vandaag): niet schuiven alsof er iets verandert */
+      else weekSlide(mon > S[key] ? 1 : -1, set);
+    };
+    main.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => to(() => addDays(S[key], +b.dataset.d)); });
+    main.querySelectorAll('[data-today]').forEach(b => { b.onclick = () => to(defaultMonday); });
+  }
+  /* pijltje of Vandaag: de week schuift weg en de nieuwe komt van de andere kant binnen, net als bij vegen */
+  let weekPend = null;
+  /* een schuif die nog bezig is meteen afmaken (zonder de inschuif: de volgende schuif begint al) */
+  function weekFlush() { const p = weekPend; if (!p) return; weekPend = null; clearTimeout(p.t); if (S.tab === p.tab) p.apply(); }
+  function weekSlide(dir, apply) {
+    const out = page(), lb = dateLbl(), tab = S.tab;
+    if (!out || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
+    out.style.transition = 'transform .16s ease-in, opacity .16s';
+    out.style.transform = `translateX(${-dir * 100}%)`;
+    out.style.opacity = '0';
+    if (lb) { lb.style.transition = 'opacity .15s'; lb.style.opacity = '0'; }
+    /* intussen naar een ander tabblad: dan niets meer tekenen (anders stond het rooster onder Cijfers) */
+    const p = weekPend = { tab, apply, t: setTimeout(() => { if (weekPend === p) weekPend = null; if (S.tab !== tab) return; apply(); slideIn(dir, true); }, 150) };
   }
 
   /* laatst opgehaalde weken bewaren (rooster en huiswerk), zodat ze bij het openen meteen klaarstaan.
@@ -6964,8 +6994,9 @@
       let ns = null;
       try { ns = Native && Native.getSettings ? JSON.parse(Native.getSettings()) : null; } catch (e) {}
       const own = ownRem.upcoming();
+      /* uitgelogd volgens de app zelf of volgens de achtergrondcontrole (die gaf de melding al) */
+      const schOut = S.schoolOut || (!DEMO && S.nativeOut);
       main.innerHTML = `<div class="pad">
-        ${S.grades && S.grades.student ? `<div class="muted small">Ingelogd als ${esc(S.grades.student)}</div>` : ''}
         ${absHtml()}
         <div class="card-box"><div class="setting-h">Reminders</div>
           ${own.map(r => `<button class="setrow" data-own="${esc(r.id)}"><span class="sr-t"><b>${esc(r.text)}</b><small>${esc(ownRemLabel(r))}</small></span><span class="go">›</span></button>`).join('')}
@@ -6977,8 +7008,12 @@
           <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input class="inp" id="zm-find" placeholder="Bijv. h2c, stl of 123456" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"><button class="btn" data-a="zmfind">Zoek</button></div>
           <div data-zmfound></div>
           <button class="linkbtn" data-a="nicks" style="border-bottom:0;padding-bottom:0;margin-top:6px"></button></div>` : ''}
-        <div class="card-box"><div class="setting-h">Zermelo</div>
-          ${zm ? `<div class="listrow"><span class="muted">Gekoppeld met</span><b>${esc(zm.school)}${zm.sso ? ' · schoolaccount' : ''}</b></div><button class="linkbtn red" data-a="zmoff" style="border-bottom:0">Ontkoppelen</button>`
+        <div class="card-box"><div class="setting-h">Accounts</div>
+          <div class="listrow" style="border-bottom:0;padding-bottom:2px"><b>School</b><span class="${schOut ? '' : 'muted'}" style="text-align:right${schOut ? ';color:var(--red)' : ''}">${schOut ? 'Uitgelogd' : 'Ingelogd'}${!schOut && S.grades && S.grades.student ? ' als ' + esc(S.grades.student) : ''}</span></div>
+          ${schOut ? '<button class="linkbtn" data-a="acrelog">Opnieuw inloggen bij school ›</button>' : ''}
+          <button class="linkbtn red" data-a="logout">Uitloggen</button>
+          <div class="listrow" style="border-bottom:0;padding-bottom:2px;margin-top:4px"><b>Zermelo</b><span class="muted" style="text-align:right${zm && S.zmNeedLogin ? ';color:var(--red)' : ''}">${zm ? (S.zmNeedLogin ? 'Uitgelogd' : 'Gekoppeld met ' + esc(zm.school) + (zm.sso ? ' · schoolaccount' : '')) : 'Niet gekoppeld'}</span></div>
+          ${zm ? `${S.zmNeedLogin ? '<button class="linkbtn" data-a="acrelogzm">Opnieuw inloggen bij Zermelo ›</button>' : ''}<button class="linkbtn red" data-a="zmoff" style="border-bottom:0">Ontkoppelen</button>`
             : `<p class="small muted">Koppel Zermelo voor je actuele rooster met uitval.</p><button class="linkbtn" data-a="zmon" style="border-bottom:0">Zermelo koppelen ›</button>`}
         </div>
         ${calcCard()}
@@ -7011,8 +7046,7 @@
           <button class="linkbtn" data-a="tipsreset">Rondleiding opnieuw doen</button>
           <button class="linkbtn" data-a="portal">Portaal openen in browser</button>
           <button class="linkbtn" data-a="profiel">Mijn profiel openen in browser</button>
-          <button class="linkbtn" data-a="regels">Schoolregels uitgelegd openen <span class="muted" style="font-weight:500">· onofficiële samenvatting</span></button>
-          <button class="linkbtn red" data-a="logout">Uitloggen</button>
+          <button class="linkbtn" data-a="regels" style="border-bottom:0">Schoolregels uitgelegd openen <span class="muted" style="font-weight:500">· onofficiële samenvatting</span></button>
         </div>
         <div class="card-box"><div class="setting-h">Over C.R.H</div>
           <div class="logos"><img src="${ASSET('mark.png')}" alt="C.R.H"><img src="${ASSET('zermelo.svg')}" alt="Zermelo"></div>
@@ -7149,6 +7183,9 @@
         inp.onkeydown = e => { if (e.key === 'Enter') search(); };
         inp.oninput = () => { if (!inp.value.trim()) { searchNo++; out.innerHTML = ''; } }; /* zoekvak leeggemaakt: lijst dicht */
       }
+      const acr = main.querySelector('[data-a=acrelog]'), acz = main.querySelector('[data-a=acrelogzm]');
+      if (acr) acr.onclick = relogin;
+      if (acz) acz.onclick = zmRelogin;
       const zon = main.querySelector('[data-a=zmon]');
       if (zon) zon.onclick = () => zermeloSheet();
       const zoff = main.querySelector('[data-a=zmoff]');
@@ -7414,8 +7451,14 @@
   {
     const b = ls.get('cp:backTab', null);
     if (b) { try { localStorage.removeItem('cp:backTab'); } catch (e) {} }
+    if (b && Date.now() - b.at < 300000) S.justBack = true; /* net terug van het inlogscherm */
     if (b && Date.now() - b.at < 300000 && visibleTabs().includes(b.tab)) S.tab = b.tab;
   }
+  /* kreeg je op de achtergrond al de melding "Uitgelogd bij school"? Dan vraagt de app het meteen (zie reallyLoggedOut) */
+  const readNativeOut = () => { try { S.nativeOut = !!(Native && Native.schoolOut && Native.schoolOut()); } catch (e) { S.nativeOut = false; } };
+  readNativeOut();
+  /* terug in de app: misschien kwam de melding intussen (de app lag stil op de achtergrond) */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) readNativeOut(); });
   if (window.__cpStartTab) {
     if (window.__cpStartTab === 'login') S.wantLogin = Date.now();
     S.tab = window.__cpStartTab === 'packs' || window.__cpStartTab === 'login' ? 'cijfers' : window.__cpStartTab;

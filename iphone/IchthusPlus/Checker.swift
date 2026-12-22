@@ -111,10 +111,7 @@ enum Checker {
         /* het portaal antwoordde gewoon: ingelogd. Een eerdere "uitgelogd"-melding mag weg, en de teller begint opnieuw */
         /* alleen als er echt in het portaal is gekeken (het rooster uit Zermelo zegt daar niks over) */
         let portal = types.contains("c") || types.contains("h") || (types.contains("r") && Prefs.string("zm_token").isEmpty)
-        if portal && first == nil && Prefs.d.integer(forKey: "out_count") > 0 {
-            Prefs.d.set(0, forKey: "out_count"); Prefs.d.set(false, forKey: "out_told")
-            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["login"])
-        }
+        if portal && first == nil && Prefs.d.integer(forKey: "out_count") > 0 { schoolOk() }
         await Portal.persistCookies()
         if agenda && !Task.isCancelled { await withCheckedContinuation { k in Agenda.refresh { _ in k.resume() } } }
         if let e = first { throw e }
@@ -433,6 +430,12 @@ enum Checker {
     }
 
     // MARK: - meldingen
+
+    /* weer ingelogd bij school (gezien op de achtergrond of in de app): de melding "Uitgelogd bij school" weg en de teller op 0 */
+    static func schoolOk() {
+        Prefs.d.set(0, forKey: "out_count"); Prefs.d.set(false, forKey: "out_told")
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["login"])
+    }
 
     /* uitgelogd bij school (op de achtergrond gezien): één melding, pas als het twee keer achter elkaar zo is (één
        mislukte keer is vaak het portaal dat even hapert). Tikken opent Cijfers, waar de app vraagt om opnieuw in te loggen */

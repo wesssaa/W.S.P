@@ -10,7 +10,7 @@ import WebKit
 final class Bridge {
     static let marker = "__cijferapp__"
     static var lastGradesSeen: TimeInterval = 0
-    static let methods = ["vibrate", "open", "logout", "relogin", "setTheme", "setAccent", "gradesSeen", "getZermelo", "setZermelo", "zermeloSso",
+    static let methods = ["vibrate", "open", "logout", "relogin", "schoolOut", "schoolOk", "setTheme", "setAccent", "gradesSeen", "getZermelo", "setZermelo", "zermeloSso",
                           "getAgenda", "appVersion", "getIcon", "setIcon", "getOwnReminders", "setOwnReminders", "setRemOwner",
                           "getSettings", "setSetting", "onMobile", "openNotifSettings", "testNotify", "devNotify",
                           "setHwRules", "setHwItems", "nextReminders", "setRoosterCache", "setWidgetLook", "fetchRelease", "installUpdate", "signExpiry", "devCrash", "shareImage"]
@@ -54,6 +54,12 @@ final class Bridge {
             DispatchQueue.main.async { self.logout() }
         case "relogin":
             DispatchQueue.main.async { self.c?.loadStart() }
+        case "schoolOut":
+            /* kreeg je op de achtergrond al de melding "Uitgelogd bij school"? Dan vraagt de app meteen om in te loggen */
+            return encode(Prefs.d.bool(forKey: "out_told"))
+        case "schoolOk":
+            /* de app haalde net gewoon iets op bij het portaal: weer ingelogd, dus de melding weg */
+            Checker.schoolOk()
         case "setTheme":
             let mode = s(0) == "dark" ? "dark" : "light"
             Prefs.theme = mode

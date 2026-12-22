@@ -170,16 +170,19 @@ public class GradeChecker {
         /* het portaal antwoordde gewoon: ingelogd. Een eerdere "uitgelogd"-melding mag weg, en de teller begint opnieuw.
            Alleen als er echt in het portaal is gekeken: het rooster uit Zermelo (op 4G vaak het enige) zegt daar niks over */
         boolean portal = types.contains("c") || types.contains("h") || (types.contains("r") && prefs(ctx).getString("zm_token", "").isEmpty());
-        if (portal && first == null && prefs(ctx).getInt("out_count", 0) > 0) {
-            prefs(ctx).edit().putInt("out_count", 0).putBoolean("out_told", false).apply();
-            try { ((android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ID_LOGIN); } catch (Exception ignored) { }
-        }
+        if (portal && first == null && prefs(ctx).getInt("out_count", 0) > 0) schoolOk(ctx);
         if (agenda) refreshAgenda(ctx, false);
         persistPortalCookies();
         if (first != null) throw first;
     }
 
     static class LoggedOut extends Exception { }
+
+    /** Weer ingelogd bij school (gezien op de achtergrond of in de app): de melding "Uitgelogd bij school" weg en de teller op 0 */
+    static void schoolOk(Context ctx) {
+        prefs(ctx).edit().putInt("out_count", 0).putBoolean("out_told", false).apply();
+        try { ((android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ID_LOGIN); } catch (Exception ignored) { }
+    }
 
     /** Uitgelogd bij school (op de achtergrond gezien): één melding, pas als het twee keer achter elkaar zo is (één
      *  mislukte keer is vaak het portaal dat even hapert, of een inlog die nog wordt afgerond). Tikken opent Cijfers,

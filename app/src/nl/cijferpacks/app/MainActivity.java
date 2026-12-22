@@ -613,6 +613,20 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> web.loadUrl(START_URL));
         }
 
+        /* heeft de achtergrondcontrole al de melding "Uitgelogd bij school" gegeven? Dan vraagt de app meteen om in te loggen */
+        @JavascriptInterface
+        public boolean schoolOut() {
+            if (!ok()) return false;
+            return GradeChecker.prefs(MainActivity.this).getBoolean("out_told", false);
+        }
+
+        /* de app haalde net gewoon iets op bij het portaal: weer ingelogd, dus de melding "Uitgelogd bij school" weg */
+        @JavascriptInterface
+        public void schoolOk() {
+            if (!ok()) return;
+            GradeChecker.schoolOk(MainActivity.this);
+        }
+
         @JavascriptInterface
         public String getSettings() {
             if (!ok()) return "{}";
